@@ -12,7 +12,7 @@ case "$vehicle_id" in
     ''|*[!a-zA-Z0-9_-]*) echo "Invalid VEHICLE_ID: $vehicle_id" >&2; exit 1 ;;
 esac
 
-signal=${SDV_SIGNAL:-Vehicle.Speed}
+signal=${SDV_SIGNAL:-Vehicle.Exterior.AirTemperature}
 case "$signal" in
     Vehicle.*) ;;
     *) echo "SDV_SIGNAL must be a VSS path starting with Vehicle.: $signal" >&2; exit 1 ;;

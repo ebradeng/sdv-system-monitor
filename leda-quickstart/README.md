@@ -26,9 +26,9 @@ clone, recreate them with:
 ```powershell
 New-Item -ItemType Directory -Force images
 docker pull --platform linux/amd64 eclipse/zenoh:1.10.1
-docker image save --output images\zenoh-1.10.1.tar eclipse/zenoh:1.10.1
+docker image save --platform linux/amd64 --output images\zenoh-1.10.1.tar eclipse/zenoh:1.10.1
 docker build --platform linux/amd64 -f Dockerfile.telemetry -t sdv-telemetry:tire-v1 .
-docker image save --output images\sdv-telemetry-tire-v1.tar sdv-telemetry:tire-v1
+docker image save --platform linux/amd64 --output images\sdv-telemetry-tire-v1.tar sdv-telemetry:tire-v1
 ```
 
 Rebuild and export the telemetry image whenever its Python source changes.
@@ -114,7 +114,7 @@ The Zenoh key is `sdv/<vehicle-id>/<signal>`, with dots replaced by
 underscores so the path stays one key level (`sdv/sdv1/vehicle_speed`).
 
 Bootstrap starts it as a fourth Kanto container, `sdv-signal-connector`,
-carrying the VSS path in `SDV_SIGNAL` (default `Vehicle.Speed`). The HTTP
+carrying the VSS path in `SDV_SIGNAL` (default `Vehicle.Exterior.AirTemperature`). The HTTP
 bridge already forwards every `sdv/**` key, so the reading reaches the same
 HTTP target as tire pressure. Rebuild and export the telemetry image first
 (see above), since it now includes `generic_signal.py`.
@@ -122,12 +122,14 @@ HTTP target as tire pressure. Rebuild and export the telemetry image first
 Feed the signal from the host, like the tire sensor:
 
 ```powershell
-.\.venv\Scripts\python.exe .\generic_signal.py feed --port 55555 --signal Vehicle.Speed
+.\.venv\Scripts\python.exe .\generic_signal.py feed --port 55555 --signal Vehicle.Exterior.AirTemperature
 docker exec leda_1 ssh -p 2222 root@127.0.0.1 kanto-cm logs --tail 20 --name sdv-signal-connector
 ```
 
-Any VSS path in the databroker's catalogue works, for example
-`Vehicle.Cabin.HVAC.AmbientAirTemperature`. Set `SDV_SIGNAL` in
+Any VSS path in the databroker's catalogue works, but pick one nothing else
+writes. Leda's own `feedercan` example container replays CAN data into
+`Vehicle.Speed`, so that signal shows its values mixed with yours; the
+default outside air temperature is not written by anything else. Set `SDV_SIGNAL` in
 `compose.yaml` to change it; an existing `sdv-signal-connector` with a
 different signal is not replaced automatically.
 
@@ -136,7 +138,9 @@ the local receiver in the outer container. The default is Cloud Run. The
 bootstrap still needs a non-empty `secrets/cloud_api_key`; the local receiver
 ignores it.
 
-Tested outside Leda against a Kuksa 0.7.1 databroker: feeder -> Kuksa ->
-`generic_signal.py bridge` -> Zenoh -> `zenoh_to_cloud.py` -> local receiver,
-which logged `{"vehicleId": "sdv1", ..., "signal": "Vehicle.Speed", "value": 50.79}`
-with HTTP 200.
+Tested in the Docker quickstart with `SDV_HTTP_URL=http://10.0.2.2:18080`:
+the feeder's values (21.74, 23.32, 21.78) went through Kuksa,
+`sdv-signal-connector`, Zenoh and `sdv-http-bridge`, and the local receiver
+logged them unchanged, for example
+`{"vehicleId": "sdv1", ..., "signal": "Vehicle.Exterior.AirTemperature", "value": 23.32}`.
+Not yet tested against Cloud Run, whose receiver may expect the tire payload.

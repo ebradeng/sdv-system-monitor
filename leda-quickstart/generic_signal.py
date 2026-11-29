@@ -10,10 +10,10 @@ Payload:    {"vehicleId": "sdv1", "timestamp": "...",
              "signal": "Vehicle.Speed", "value": 42.0}
 
 Feed a signal into Kuksa:
-    python generic_signal.py feed --signal Vehicle.Speed --port 55555
+    python generic_signal.py feed --signal Vehicle.Exterior.AirTemperature --port 55555
 
 Publish it from Kuksa to Zenoh:
-    python generic_signal.py bridge --signal Vehicle.Speed --port 55555
+    python generic_signal.py bridge --signal Vehicle.Exterior.AirTemperature --port 55555
 """
 import argparse
 import datetime
@@ -27,7 +27,7 @@ from kuksa_client.grpc import Datapoint, VSSClient
 
 log = logging.getLogger("generic-signal")
 
-DEFAULT_SIGNAL = "Vehicle.Speed"
+DEFAULT_SIGNAL = "Vehicle.Exterior.AirTemperature"
 
 
 def topic_for(signal):
@@ -143,7 +143,7 @@ def main():
     common.add_argument("--signal", default=DEFAULT_SIGNAL, help="VSS path to carry")
 
     p_feed = sub.add_parser("feed", parents=[common], help="write the signal into Kuksa")
-    p_feed.add_argument("--start", type=float, default=50.0, help="value to drift around")
+    p_feed.add_argument("--start", type=float, default=20.0, help="value to drift around")
     p_feed.add_argument("--interval", type=float, default=1.0, help="seconds between writes")
 
     p_bridge = sub.add_parser("bridge", parents=[common], help="Kuksa -> Zenoh")
