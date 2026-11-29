@@ -16,6 +16,8 @@ services:
    - .:/startup_mounts
   environment:
    - VEHICLE_ID=sdv1
+   - SDV_SIGNAL=Vehicle.Speed #one generic VSS signal carried next to tire pressure
+   - SDV_HTTP_URL=https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app #http://10.0.2.2:18080 for the local receiver
   healthcheck:
    test: ["CMD-SHELL", "test -f /tmp/sdv-bootstrap-ready && ! test -f /tmp/sdv-bootstrap-error && kill -0 $$(cat /tmp/sdv-local-receiver.pid)"]
    interval: 15s
