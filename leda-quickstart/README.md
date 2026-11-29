@@ -97,3 +97,30 @@ vehicle ID `sdv1`. Cloud delivery requires a valid API key.
 The quickstart VM filesystem lives inside its outer container: deleting or
 recreating that container discards guest changes unless storage is separately
 persisted. Bootstrap stages the images again in a new container.
+
+## Single generic signal
+
+`generic_signal.py` carries one signal of any VSS path through the same
+Kuksa -> Zenoh path, to show the pipeline is not specific to tire pressure.
+The tire path waits for four wheels and nests them under `tirePressure_kPa`;
+that shape does not generalise, so this publishes one reading at a time:
+
+```json
+{"vehicleId": "sdv1", "timestamp": "...", "signal": "Vehicle.Speed", "value": 51.07}
+```
+
+The Zenoh key is `sdv/<vehicle-id>/<signal>`, with dots replaced by
+underscores so the path stays one key level (`sdv/sdv1/vehicle_speed`).
+
+Run the feeder and the bridge in separate terminals, against Leda's
+databroker on 55555 from the host, or 30555 inside Leda:
+
+```powershell
+.\.venv\Scripts\python.exe .\generic_signal.py feed   --port 55555 --signal Vehicle.Speed
+.\.venv\Scripts\python.exe .\generic_signal.py bridge --port 55555 --signal Vehicle.Speed
+```
+
+Any VSS path in the databroker's catalogue works, for example
+`Vehicle.Cabin.HVAC.AmbientAirTemperature`. Tested end to end against a
+Kuksa 0.7.1 databroker: the feeder's values arrive at a Zenoh subscriber
+unchanged.
