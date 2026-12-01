@@ -17,6 +17,24 @@ The tire sensor runs separately on Windows. The KUKSA–Zenoh provider is not
 used for this path: it publishes individual signals rather than the combined
 cloud payload.
 
+## One command
+
+`run_pipeline.py` does the steps below for the generic signal: it builds the
+image archives if they're missing, starts Leda, waits for the bootstrap, runs
+the feeder, and prints what arrives. Install the Python packages once with
+`pip install -r requirements.txt`, then:
+
+```
+python run_pipeline.py            # local receiver, no API key needed
+python run_pipeline.py --cloud    # Cloud Run, needs secrets/cloud_api_key
+python run_pipeline.py --stop     # shut Leda down
+```
+
+Ctrl+C stops the feeder and leaves Leda running, so the next run skips the
+boot. Switching between local and `--cloud` recreates Leda, which means a full
+boot again. If port 55555 is taken, the script picks a free port nearby.
+`--signal` picks a different VSS signal.
+
 ## Prepare image archives
 
 The two `images/*.tar` archives are local generated inputs and are ignored by
