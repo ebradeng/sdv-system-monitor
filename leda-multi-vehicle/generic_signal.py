@@ -1,9 +1,9 @@
 """Mock sensor and Zenoh connector for one arbitrary VSS signal.
 
-The tire-pressure path in this folder is hardwired to four wheels: it waits for
-all four values and nests them under "tirePressure_kPa". That shape does not
-generalise, so this module carries a single signal of any VSS path instead, to
-show the pipeline is not specific to tire pressure.
+The tire-pressure path in this folder is hardwired to four wheels and nests
+their values under "tirePressure_kPa". That shape does not generalise, so this
+module carries a single signal of any VSS path instead, to show the pipeline is
+not specific to tire pressure.
 
 Zenoh key:  sdv/<vehicle-id>/<topic>
 Payload:    {"vehicleId": "sdv1", "timestamp": "...",

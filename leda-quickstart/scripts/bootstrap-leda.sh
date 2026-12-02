@@ -12,24 +12,6 @@ case "$vehicle_id" in
     ''|*[!a-zA-Z0-9_-]*) echo "Invalid VEHICLE_ID: $vehicle_id" >&2; exit 1 ;;
 esac
 
-signal=${SDV_SIGNAL:-Vehicle.Exterior.AirTemperature}
-case "$signal" in
-    Vehicle.*) ;;
-    *) echo "SDV_SIGNAL must be a VSS path starting with Vehicle.: $signal" >&2; exit 1 ;;
-esac
-case "$signal" in
-    *[!a-zA-Z0-9.]*|*..*|*.) echo "Invalid SDV_SIGNAL: $signal" >&2; exit 1 ;;
-esac
-
-http_url=${SDV_HTTP_URL:-https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app}
-case "$http_url" in
-    http://*|https://*) ;;
-    *) echo "SDV_HTTP_URL must start with http:// or https://: $http_url" >&2; exit 1 ;;
-esac
-case "$http_url" in
-    *[!a-zA-Z0-9.:/_-]*) echo "Invalid SDV_HTTP_URL: $http_url" >&2; exit 1 ;;
-esac
-
 ssh_opts="-o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"
 echo "Waiting for Leda SSH..."
 attempt=0
@@ -62,11 +44,9 @@ ssh $ssh_opts -p 2222 root@127.0.0.1 mkdir -p /data/sdv-images
 scp $ssh_opts -P 2222 /startup_mounts/images/zenoh-1.10.1.tar \
     /startup_mounts/images/sdv-telemetry-tire-v1.tar root@127.0.0.1:/data/sdv-images/
 
-ssh $ssh_opts -p 2222 root@127.0.0.1 sh -s -- "$vehicle_id" "$signal" "$http_url" <<'GUEST'
+ssh $ssh_opts -p 2222 root@127.0.0.1 sh -s -- "$vehicle_id" <<'GUEST'
 set -eu
 vehicle_id=$1
-signal=$2
-http_url=$3
 attempt=0
 until kanto-cm list >/dev/null 2>&1; do
     attempt=$((attempt + 1))
@@ -136,13 +116,10 @@ ensure_container zenoh-router docker.io/eclipse/zenoh:1.10.1
 ensure_container sdv-tire-connector docker.io/library/sdv-telemetry:tire-v1 \
     python /app/zenoh_connector.py --host 127.0.0.1 --port 30555 \
     --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447 --require-complete
-ensure_container sdv-signal-connector docker.io/library/sdv-telemetry:tire-v1 \
-    python /app/generic_signal.py bridge --host 127.0.0.1 --port 30555 \
-    --signal "$signal" --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447
 ensure_container sdv-http-bridge docker.io/library/sdv-telemetry:tire-v1 \
-    sh -c "SDV_API_KEY=\"\$(cat /run/sdv-secrets/cloud_api_key)\"; export SDV_API_KEY; exec python /app/zenoh_to_cloud.py --connect tcp/127.0.0.1:7447 --url $http_url"
+    sh -c 'SDV_API_KEY="$(cat /run/sdv-secrets/cloud_api_key)"; export SDV_API_KEY; exec python /app/zenoh_to_cloud.py --connect tcp/127.0.0.1:7447 --url https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app'
 GUEST
 
 touch /tmp/sdv-bootstrap-ready
 trap - EXIT
-echo "Leda bootstrap completed; carrying $signal, HTTP target is $http_url"
+echo "Leda bootstrap completed; HTTP target is Google Cloud Run."
