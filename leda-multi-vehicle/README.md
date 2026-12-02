@@ -143,7 +143,7 @@ Tires may arrive together, one at a time, or late. The dashboard should keep
 the latest value of each tire per `vehicleId` (for example
 `stats latest(tirePressure_kPa.rearLeft) by vehicleId` in Splunk), so a late
 tire updates only its own vehicle and vehicles never mix. The mock sends each
-tire on its own random schedule, sometimes a few seconds late; pass
+tire on its own random schedule (every 2-6 s, sometimes 8-12 s late); pass
 `--together` to send all four at once every second.
 
 The quickstart VM filesystem lives inside its outer container: deleting or

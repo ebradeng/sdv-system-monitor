@@ -27,8 +27,8 @@ def test_four_tires():
 def test_delays_are_mostly_short_and_sometimes_late():
     rng = random.Random(4)
     delays = [next_delay(rng) for _ in range(1000)]
-    assert all(0.5 <= d <= 6 for d in delays)
-    late = sum(d >= 3 for d in delays)
+    assert all(2 <= d <= 12 for d in delays)
+    late = sum(d >= 8 for d in delays)
     assert 0 < late < 200  # about 10% late
 
 

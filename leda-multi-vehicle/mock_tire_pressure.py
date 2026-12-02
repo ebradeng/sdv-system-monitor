@@ -1,8 +1,8 @@
 """Mock tire pressure sensor.
 
 Sends fake tire pressure readings to the Kuksa Databroker. Each tire is sent
-on its own at a random moment (about every 0.5-2 s), and now and then a tire
-is late by a few seconds, like a real sensor that drops a reading.
+on its own at a random moment (about every 2-6 s, like a real tire sensor),
+and now and then a tire is late (8-12 s), like a sensor that drops a reading.
 
 One run can feed several vehicles: each vehicle is its own Leda with its own
 Kuksa, so give one --car NAME:PORT per vehicle and the readings alternate
@@ -45,10 +45,10 @@ class TirePressureMock:
 
 
 def next_delay(rng):
-    """Seconds until a tire's next reading: usually 0.5-2 s, sometimes 3-6 s late."""
+    """Seconds until a tire's next reading: usually 2-6 s, sometimes 8-12 s late."""
     if rng.random() < LATE_CHANCE:
-        return rng.uniform(3, 6)
-    return rng.uniform(0.5, 2)
+        return rng.uniform(8, 12)
+    return rng.uniform(2, 6)
 
 
 def parse_car(text):
