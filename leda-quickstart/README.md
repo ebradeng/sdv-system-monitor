@@ -1,99 +1,71 @@
-# Leda Docker quickstart tire-pressure test
+# SDV System Monitor: Leda quickstart
 
-This folder is an independent copy of the newer, single-vehicle quickstart
-implementation. The original Leda implementation remains in `../leda`.
-Run the commands below from this folder in PowerShell.
+This is the final eight-sensor Leda deployment. The earlier tire-only implementation is retained in Git history and `../leda/`. The generated image archives and Cloud Run key are not stored in Git.
 
-The Compose service starts the original quickstart entrypoint, a local HTTP
-test receiver, and `scripts/bootstrap-leda.sh`. Bootstrap waits for Leda and
-Kanto, imports the Zenoh router and tire telemetry image archives into Leda,
-and starts three host-networked Kanto containers: `zenoh-router`,
-`sdv-tire-connector`, and `sdv-http-bridge`. The bridge posts to the configured
-Google Cloud Run receiver. The local HTTP receiver also starts, but the cloud
-bridge does not send telemetry to it.
+## Data flow
 
-The tire sensor runs separately on Windows. The KUKSA–Zenoh provider is not
-used for this path: it publishes individual signals rather than the combined
-cloud payload.
+`mock_vehicle_sensors.py` (Windows) -> KUKSA Databroker (`localhost:55555`) -> `sdv-sensor-connector` (inside Leda) -> Zenoh router -> `sdv-http-bridge` -> Cloud Run -> Pub/Sub -> local Splunk HEC bridge -> Splunk dashboard.
 
-## Prepare image archives
+Each changed KUKSA value becomes one JSON event on `sdv/<vehicleId>/sensor`:
 
-The two `images/*.tar` archives are local generated inputs and are ignored by
-Git. They have been copied to this folder on the current machine. On a fresh
-clone, recreate them with:
+```json
+{"vehicleId":"sdv1","timestamp":"2026-12-02T03:25:00+00:00","signal":"battery_charge_pct","value":84.9}
+```
+
+The connector subscribes only to the eight mock signal paths. To integrate CARLA, register speed and position VSS paths in KUKSA and add those paths to `PATH_TO_SIGNAL` in `zenoh_connector.py`. The cloud bridge already subscribes to `sdv/**` and forwards the JSON payload unchanged. Units for CARLA coordinates and speed must be agreed with the teammate.
+
+## Prepare the images (Windows PowerShell in this folder)
 
 ```powershell
 New-Item -ItemType Directory -Force images
 docker pull --platform linux/amd64 eclipse/zenoh:1.10.1
 docker image save --output images\zenoh-1.10.1.tar eclipse/zenoh:1.10.1
-docker build --platform linux/amd64 -f Dockerfile.telemetry -t sdv-telemetry:tire-v1 .
-docker image save --output images\sdv-telemetry-tire-v1.tar sdv-telemetry:tire-v1
+docker build --platform linux/amd64 -f Dockerfile.telemetry -t sdv-telemetry:sensors-v2 .
+docker image save --output images\sdv-telemetry-sensors-v2.tar sdv-telemetry:sensors-v2
 ```
 
-Rebuild and export the telemetry image whenever its Python source changes.
-`docker compose up` does not build or export these images. Updating an image
-under the same tag does not replace existing inner Kanto containers; explicitly
-manage those containers or use a fresh outer container after backing up guest
-data.
+The image build context is controlled by `.dockerignore`, which must include both `mock_vehicle_sensors.py` and `zenoh_connector.py`. Do not rebuild under the old `tire-v1` tag.
 
-## Cloud API key
+## Fresh deployment
 
-Place the Cloud Run API key as a single line in `secrets/cloud_api_key`. An
-empty file is provided locally; it and the entire `secrets` directory are
-ignored by Git. On a fresh clone, create the directory and file yourself.
-Do not paste the key into source, logs, chat, or shell history. Git ignore
-does not protect a file that has already been tracked or force-added.
-
-The bootstrap copies the file into `/run/sdv-secrets` in Leda with mode 0600
-and mounts that directory into the Kanto HTTP bridge. The bridge reads the key
-at startup; the key is not embedded in its Kanto command. The key is also in
-the bridge process environment and can be accessed by privileged processes.
-The host file, the mounted folder, and guest copies are accessible to software
-with appropriate account or root permissions; this is not a guarantee of
-isolation from an assistant running under your Windows account.
-
-On an existing Leda instance the old `sdv-http-bridge` has a different command
-and no secret mount. Bootstrap refuses to replace it automatically. After
-backing up guest data, use a fresh outer container, or explicitly stop and
-remove only the old `sdv-http-bridge` with Kanto before rerunning bootstrap.
-On the next bootstrap, key changes are copied into Leda; restart the bridge
-to load a changed key. An already-running bridge will not reload it.
-
-## Start and inspect
-
-The existing deployment and this copy use the same outer container name and
-host ports, so they cannot run simultaneously. Do not remove or recreate your
-existing container until you have backed up any guest data you need.
+Store the Cloud Run API key as a single line in `secrets/cloud_api_key` (never commit it). `compose.yaml` maps host KUKSA port 55555, Zenoh 7447, and Zenoh REST 8001 to guest port 8000, keeping host Splunk Web on 8000.
 
 ```powershell
+docker compose config --quiet
 docker compose up -d
 docker compose ps
-docker compose logs -f leda_car_1
+docker compose logs --tail=50 leda_car_1
 ```
 
-Healthy means bootstrap completed and the local receiver is running; it does
-not prove end-to-end telemetry delivery. Errors appear in the logs. Leda may
-take several minutes to boot. To inspect the inner containers:
+Bootstrap loads the two image tarballs into Kanto and starts `zenoh-router`, `sdv-sensor-connector`, and `sdv-http-bridge`. The mock itself runs separately on Windows:
 
 ```powershell
-docker exec leda_1 ssh -p 2222 root@127.0.0.1 kanto-cm list
-docker exec leda_1 ssh -p 2222 root@127.0.0.1 kanto-cm logs --tail 20 --name sdv-tire-connector
-docker exec leda_1 ssh -p 2222 root@127.0.0.1 kanto-cm logs --tail 20 --name sdv-http-bridge
+.\.venv\Scripts\python.exe .\mock_vehicle_sensors.py --host 127.0.0.1 --port 55555
 ```
 
-Install the requirements in a Windows virtual environment, then run the
-sensor in a separate terminal:
+You may need `py -3.11 -m venv .venv` and `.\.venv\Scripts\python.exe -m pip install -r requirements.txt` before running the mock.
+
+## Upgrade an already running tire-only guest without deleting it
+
+The existing old `sdv-tire-connector` must remain **Stopped**, and the old `sdv-http-bridge` can continue running (its code is unchanged). Stop the temporary Windows `zenoh_connector.py` before starting the new Kanto connector, to avoid duplicates.
+
+After building and saving the `sensors-v2` image archive, run from the quickstart folder:
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe .\mock_tire_pressure.py --host 127.0.0.1 --port 55555
+docker exec leda_1 scp -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -P 2222 /startup_mounts/images/sdv-telemetry-sensors-v2.tar root@127.0.0.1:/data/sdv-images/
+docker exec leda_1 ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 root@127.0.0.1 ctr --namespace kanto-cm images import /data/sdv-images/sdv-telemetry-sensors-v2.tar
+docker exec leda_1 ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 root@127.0.0.1 kanto-cm create --name sdv-sensor-connector --network host --rp unless-stopped docker.io/library/sdv-telemetry:sensors-v2 python /app/zenoh_connector.py --host 127.0.0.1 --port 30555 --vehicle-id sdv1 --connect tcp/127.0.0.1:7447
+docker exec leda_1 ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -p 2222 root@127.0.0.1 kanto-cm start --name sdv-sensor-connector
 ```
 
-Inspect the bridge's Kanto logs for successful HTTP responses or explicit
-errors. The connector waits for all four wheels before publishing, using
-vehicle ID `sdv1`. Cloud delivery requires a valid API key.
+Verify `kanto-cm list` and `kanto-cm logs --tail 20 --name sdv-sensor-connector`; confirm cloud bridge logs and Splunk events. If `sdv-sensor-connector` already exists, **do not run create again**: inspect it with `kanto-cm list` and start it if stopped.
 
-The quickstart VM filesystem lives inside its outer container: deleting or
-recreating that container discards guest changes unless storage is separately
-persisted. Bootstrap stages the images again in a new container.
+The new `bootstrap-leda.sh` recognizes an existing working legacy HTTP bridge and does not replace it; it also refuses to run with a legacy tire connector that is still running. The old guest filesystem is held in the outer Docker container; recreating that container may lose its data.
+
+## Tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest test_zenoh_connector.py -v
+```
+
+The new connector publishes individual sensor messages without waiting for all eight readings. Sensor values that do not change may not be re-published every second. The Cloud Run bridge currently posts messages sequentially and may queue events under heavy load.

@@ -24,7 +24,7 @@ until ssh $ssh_opts -p 2222 root@127.0.0.1 true; do
     sleep 5
 done
 
-for image in zenoh-1.10.1.tar sdv-telemetry-tire-v1.tar; do
+for image in zenoh-1.10.1.tar sdv-telemetry-sensors-v2.tar; do
     if [ ! -f "/startup_mounts/images/$image" ]; then
         echo "Missing image archive: /startup_mounts/images/$image" >&2
         exit 1
@@ -42,7 +42,7 @@ ssh $ssh_opts -p 2222 root@127.0.0.1 \
 
 ssh $ssh_opts -p 2222 root@127.0.0.1 mkdir -p /data/sdv-images
 scp $ssh_opts -P 2222 /startup_mounts/images/zenoh-1.10.1.tar \
-    /startup_mounts/images/sdv-telemetry-tire-v1.tar root@127.0.0.1:/data/sdv-images/
+    /startup_mounts/images/sdv-telemetry-sensors-v2.tar root@127.0.0.1:/data/sdv-images/
 
 ssh $ssh_opts -p 2222 root@127.0.0.1 sh -s -- "$vehicle_id" <<'GUEST'
 set -eu
@@ -58,7 +58,7 @@ until kanto-cm list >/dev/null 2>&1; do
 done
 
 ctr --namespace kanto-cm images import /data/sdv-images/zenoh-1.10.1.tar
-ctr --namespace kanto-cm images import /data/sdv-images/sdv-telemetry-tire-v1.tar
+ctr --namespace kanto-cm images import /data/sdv-images/sdv-telemetry-sensors-v2.tar
 
 ensure_container() {
     name=$1
@@ -113,10 +113,29 @@ if data["container_name"] == "sdv-http-bridge":
 }
 
 ensure_container zenoh-router docker.io/eclipse/zenoh:1.10.1
-ensure_container sdv-tire-connector docker.io/library/sdv-telemetry:tire-v1 \
+# The legacy sdv-tire-connector must remain stopped on upgrades.
+# On fresh setups it does not exist.
+if kanto-cm get --name sdv-tire-connector >/dev/null 2>&1; then
+    old_running=$(kanto-cm get --name sdv-tire-connector | python3 -c 'import json,sys; print(json.load(sys.stdin)["state"]["running"])')
+    if [ "$old_running" = "True" ]; then
+        echo "Old tire connector still running; stop it before upgrading" >&2
+        exit 1
+    fi
+fi
+ensure_container sdv-sensor-connector docker.io/library/sdv-telemetry:sensors-v2 \
     python /app/zenoh_connector.py --host 127.0.0.1 --port 30555 \
-    --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447 --require-complete
-ensure_container sdv-http-bridge docker.io/library/sdv-telemetry:tire-v1 \
+    --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447
+# Reuse a working legacy HTTP bridge during an upgrade. Its code is unchanged.
+# Fresh installations use the new image for both telemetry containers.
+bridge_image=docker.io/library/sdv-telemetry:sensors-v2
+if kanto-cm get --name sdv-http-bridge >/dev/null 2>&1; then
+    bridge_image=$(kanto-cm get --name sdv-http-bridge | python3 -c 'import json,sys; print(json.load(sys.stdin)["image"]["name"])')
+    case "$bridge_image" in
+        docker.io/library/sdv-telemetry:tire-v1|docker.io/library/sdv-telemetry:sensors-v2) ;;
+        *) echo "Unknown HTTP bridge image $bridge_image" >&2; exit 1 ;;
+    esac
+fi
+ensure_container sdv-http-bridge "$bridge_image" \
     sh -c 'SDV_API_KEY="$(cat /run/sdv-secrets/cloud_api_key)"; export SDV_API_KEY; exec python /app/zenoh_to_cloud.py --connect tcp/127.0.0.1:7447 --url https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app'
 GUEST
 

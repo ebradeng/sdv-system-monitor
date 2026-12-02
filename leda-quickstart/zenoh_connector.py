@@ -1,15 +1,12 @@
-"""Zenoh connector for the SDV System Monitor MVP.
+"""Forward individual KUKSA vehicle sensor updates to Zenoh.
 
-Subscribes to the four tire pressure signals in the Kuksa Databroker and
-publishes every update over Eclipse Zenoh, so the cloud side can receive it.
+Each received KUKSA value becomes one JSON message:
+    {"vehicleId": "sdv1", "timestamp": "...", "signal": "...", "value": 230}
 
-Zenoh key:  sdv/<vehicle-id>/tire_pressure
-Payload:    {"vehicleId": "sdv1", "timestamp": "...",
-             "tirePressure_kPa": {"frontLeft": 230, "frontRight": 229,
-                                  "rearLeft": 231, "rearRight": 228}}
+Run on Windows for testing:
+    python zenoh_connector.py --host 127.0.0.1 --port 55555 --connect tcp/127.0.0.1:7447
 
-Run:  python zenoh_connector.py --port 30555
-      python zenoh_connector.py --port 30555 --connect tcp/<cloud-ip>:7447
+Inside Leda, the KUKSA Databroker uses port 30555.
 """
 import argparse
 import datetime
@@ -20,61 +17,64 @@ import time
 import zenoh
 from kuksa_client.grpc import VSSClient
 
-from mock_tire_pressure import SIGNALS
+from mock_vehicle_sensors import EXTRA_SIGNALS, SIGNALS
 
-# VSS path -> JSON field name
-FIELDS = {
-    SIGNALS["front left"]: "frontLeft",
-    SIGNALS["front right"]: "frontRight",
-    SIGNALS["rear left"]: "rearLeft",
-    SIGNALS["rear right"]: "rearRight",
+# KUKSA VSS paths mapped to stable JSON signal names.
+# Add CARLA paths here once their registered VSS names are confirmed.
+PATH_TO_SIGNAL = {
+    SIGNALS["front left"]: "front_left_tire_kpa",
+    SIGNALS["front right"]: "front_right_tire_kpa",
+    SIGNALS["rear left"]: "rear_left_tire_kpa",
+    SIGNALS["rear right"]: "rear_right_tire_kpa",
 }
+PATH_TO_SIGNAL.update({settings[0]: name for name, settings in EXTRA_SIGNALS.items()})
 
 log = logging.getLogger("zenoh-connector")
 
 
-def build_message(vehicle_id, latest, now=None):
-    """Turn the latest tire values {vss_path: kPa} into the JSON message sent over Zenoh."""
+def build_message(vehicle_id, signal, value, now=None):
+    """Build a JSON-compatible record for one sensor reading."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     return {
         "vehicleId": vehicle_id,
         "timestamp": now.isoformat(),
-        "tirePressure_kPa": {name: latest[path] for path, name in FIELDS.items() if path in latest},
+        "signal": signal,
+        "value": value,
     }
 
 
 def open_zenoh(connect=None, listen=None):
     conf = zenoh.Config()
-    if connect:  # e.g. a Zenoh router on Google Cloud; otherwise peers find each other locally
+    if connect:
+        conf.insert_json5("mode", '"client"')
         conf.insert_json5("connect/endpoints", json.dumps([connect]))
-    if listen:  # accept incoming connections, e.g. from a connector running inside Leda
+    if listen:
         conf.insert_json5("listen/endpoints", json.dumps([listen]))
     return zenoh.open(conf)
 
 
-def run(host, port, vehicle_id, connect, require_complete=False):
-    key = f"sdv/{vehicle_id}/tire_pressure"
-    session = open_zenoh(connect)
+def run(host, port, vehicle_id, connect):
+    key = f"sdv/{vehicle_id}/sensor"
+    session = open_zenoh(connect=connect)
     publisher = session.declare_publisher(key)
-    log.info("Zenoh ready, publishing on '%s'%s", key, f" via {connect}" if connect else "")
-    latest = {}
+    log.info("Publishing individual sensor updates on %s", key)
     try:
         while True:
             try:
                 with VSSClient(host, port) as client:
-                    log.info("Subscribed to Kuksa Databroker at %s:%s", host, port)
-                    for updates in client.subscribe_current_values(list(FIELDS)):
-                        for path, dp in updates.items():
-                            if dp is not None and dp.value is not None:
-                                latest[path] = dp.value
-                        if latest and (not require_complete or len(latest) == len(FIELDS)):
-                            msg = build_message(vehicle_id, latest)
+                    log.info("Subscribed to KUKSA at %s:%s", host, port)
+                    # Each KUKSA update can contain one or several paths.
+                    for updates in client.subscribe_current_values(list(PATH_TO_SIGNAL)):
+                        for path, datapoint in updates.items():
+                            if path not in PATH_TO_SIGNAL or datapoint is None or datapoint.value is None:
+                                continue
+                            msg = build_message(vehicle_id, PATH_TO_SIGNAL[path], datapoint.value)
                             publisher.put(json.dumps(msg))
-                            log.info("sent %s", msg["tirePressure_kPa"])
+                            log.info("sent %s=%s", msg["signal"], msg["value"])
             except KeyboardInterrupt:
                 raise
-            except Exception as exc:  # databroker not up yet or connection dropped
-                log.warning("Databroker unavailable (%s); retrying in 3 s", exc)
+            except Exception as error:
+                log.warning("KUKSA unavailable (%s); retrying in 3 seconds", error)
                 time.sleep(3)
     except KeyboardInterrupt:
         pass
@@ -84,17 +84,13 @@ def run(host, port, vehicle_id, connect, require_complete=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--host", default="127.0.0.1", help="Kuksa Databroker host")
-    parser.add_argument("--port", type=int, default=55555,
-                        help="Kuksa Databroker port: 55555 local, 30555 for Leda")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=55555)
     parser.add_argument("--vehicle-id", default="sdv1")
-    parser.add_argument("--connect", default=None,
-                        help="Zenoh endpoint to connect to, e.g. tcp/34.1.2.3:7447 (optional)")
-    parser.add_argument("--require-complete", action="store_true",
-                        help="wait for all four wheel values before publishing")
+    parser.add_argument("--connect", default=None, help="Zenoh router, e.g. tcp/127.0.0.1:7447")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
-    run(args.host, args.port, args.vehicle_id, args.connect, args.require_complete)
+    run(args.host, args.port, args.vehicle_id, args.connect)
 
 
 if __name__ == "__main__":
