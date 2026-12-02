@@ -7,9 +7,9 @@ services:
   tty: true
   ipc: "host"
   ports:
-   - "55555:30555" #for KUKSA listening port (send stuff from python script on host machine into leda)
-   - "7447:7447"  #for zenoh native protocol port
-   - "8000:8000"  #zenoh default REST API port
+   - "127.0.0.1:55555:30555" #for KUKSA listening port (send stuff from python script on host machine into leda)
+   - "127.0.0.1:7447:7447"  #for zenoh native protocol port
+   - "127.0.0.1:8001:8000"  #zenoh default REST API port
   extra_hosts:
    - "host.docker.internal:host-gateway" #for testing using localhost in place of cloud endpoint
   volumes:
