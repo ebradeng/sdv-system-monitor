@@ -7,8 +7,9 @@ Run the commands below from this folder in PowerShell.
 The Compose service starts the original quickstart entrypoint, a local HTTP
 test receiver, and `scripts/bootstrap-leda.sh`. Bootstrap waits for Leda and
 Kanto, imports the Zenoh router and tire telemetry image archives into Leda,
-and starts three host-networked Kanto containers: `zenoh-router`,
-`sdv-tire-connector`, and `sdv-http-bridge`. The bridge posts to the configured
+and starts four host-networked Kanto containers: `zenoh-router`,
+`sdv-tire-connector`, `sdv-signal-connector` (see "Single generic signal"),
+and `sdv-http-bridge`. The bridge posts to the configured
 Google Cloud Run receiver. The local HTTP receiver also starts, but the cloud
 bridge does not send telemetry to it.
 
@@ -25,9 +26,9 @@ clone, recreate them with:
 ```powershell
 New-Item -ItemType Directory -Force images
 docker pull --platform linux/amd64 eclipse/zenoh:1.10.1
-docker image save --output images\zenoh-1.10.1.tar eclipse/zenoh:1.10.1
+docker image save --platform linux/amd64 --output images\zenoh-1.10.1.tar eclipse/zenoh:1.10.1
 docker build --platform linux/amd64 -f Dockerfile.telemetry -t sdv-telemetry:tire-v1 .
-docker image save --output images\sdv-telemetry-tire-v1.tar sdv-telemetry:tire-v1
+docker image save --platform linux/amd64 --output images\sdv-telemetry-tire-v1.tar sdv-telemetry:tire-v1
 ```
 
 Rebuild and export the telemetry image whenever its Python source changes.
@@ -97,3 +98,49 @@ vehicle ID `sdv1`. Cloud delivery requires a valid API key.
 The quickstart VM filesystem lives inside its outer container: deleting or
 recreating that container discards guest changes unless storage is separately
 persisted. Bootstrap stages the images again in a new container.
+
+## Single generic signal
+
+`generic_signal.py` carries one signal of any VSS path through the same
+Kuksa -> Zenoh path, to show the pipeline is not specific to tire pressure.
+The tire path waits for four wheels and nests them under `tirePressure_kPa`;
+that shape does not generalise, so this publishes one reading at a time:
+
+```json
+{"vehicleId": "sdv1", "timestamp": "...", "signal": "Vehicle.Speed", "value": 51.07}
+```
+
+The Zenoh key is `sdv/<vehicle-id>/<signal>`, with dots replaced by
+underscores so the path stays one key level (`sdv/sdv1/vehicle_speed`).
+
+Bootstrap starts it as a fourth Kanto container, `sdv-signal-connector`,
+carrying the VSS path in `SDV_SIGNAL` (default `Vehicle.Exterior.AirTemperature`). The HTTP
+bridge already forwards every `sdv/**` key, so the reading reaches the same
+HTTP target as tire pressure. Rebuild and export the telemetry image first
+(see above), since it now includes `generic_signal.py`.
+
+Feed the signal from the host, like the tire sensor:
+
+```powershell
+.\.venv\Scripts\python.exe .\generic_signal.py feed --port 55555 --signal Vehicle.Exterior.AirTemperature
+docker exec leda_1 ssh -p 2222 root@127.0.0.1 kanto-cm logs --tail 20 --name sdv-signal-connector
+```
+
+Any VSS path in the databroker's catalogue works, but pick one nothing else
+writes. Leda's own `feedercan` example container replays CAN data into
+`Vehicle.Speed`, so that signal shows its values mixed with yours; the
+default outside air temperature is not written by anything else. Set `SDV_SIGNAL` in
+`compose.yaml` to change it; an existing `sdv-signal-connector` with a
+different signal is not replaced automatically.
+
+To test without the cloud, set `SDV_HTTP_URL` to `http://10.0.2.2:18080`,
+the local receiver in the outer container. The default is Cloud Run. The
+bootstrap still needs a non-empty `secrets/cloud_api_key`; the local receiver
+ignores it.
+
+Tested in the Docker quickstart with `SDV_HTTP_URL=http://10.0.2.2:18080`:
+the feeder's values (21.74, 23.32, 21.78) went through Kuksa,
+`sdv-signal-connector`, Zenoh and `sdv-http-bridge`, and the local receiver
+logged them unchanged, for example
+`{"vehicleId": "sdv1", ..., "signal": "Vehicle.Exterior.AirTemperature", "value": 23.32}`.
+Not yet tested against Cloud Run, whose receiver may expect the tire payload.
