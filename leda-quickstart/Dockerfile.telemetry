@@ -5,5 +5,4 @@ WORKDIR /app
 COPY mock_tire_pressure.py /app/
 COPY zenoh_connector.py /app/
 COPY zenoh_to_cloud.py /app/
-COPY generic_signal.py /app/
 ENV PYTHONUNBUFFERED=1
