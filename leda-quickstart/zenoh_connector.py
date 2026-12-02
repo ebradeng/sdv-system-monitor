@@ -1,12 +1,14 @@
 """Zenoh connector for the SDV System Monitor MVP.
 
 Subscribes to the four tire pressure signals in the Kuksa Databroker and
-publishes every update over Eclipse Zenoh, so the cloud side can receive it.
+publishes each update over Eclipse Zenoh as soon as it arrives, so the cloud
+side can receive it. A message carries only the tires that just changed;
+tires can arrive together, separately, or late. The dashboard keeps the latest
+value per tire for each vehicleId, so readings from different vehicles never mix.
 
 Zenoh key:  sdv/<vehicle-id>/tire_pressure
 Payload:    {"vehicleId": "sdv1", "timestamp": "...",
-             "tirePressure_kPa": {"frontLeft": 230, "frontRight": 229,
-                                  "rearLeft": 231, "rearRight": 228}}
+             "tirePressure_kPa": {"rearLeft": 231}}
 
 Run:  python zenoh_connector.py --port 30555
       python zenoh_connector.py --port 30555 --connect tcp/<cloud-ip>:7447
@@ -33,13 +35,13 @@ FIELDS = {
 log = logging.getLogger("zenoh-connector")
 
 
-def build_message(vehicle_id, latest, now=None):
-    """Turn the latest tire values {vss_path: kPa} into the JSON message sent over Zenoh."""
+def build_message(vehicle_id, values, now=None):
+    """Turn tire values {vss_path: kPa} into the JSON message sent over Zenoh."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
     return {
         "vehicleId": vehicle_id,
         "timestamp": now.isoformat(),
-        "tirePressure_kPa": {name: latest[path] for path, name in FIELDS.items() if path in latest},
+        "tirePressure_kPa": {name: values[path] for path, name in FIELDS.items() if path in values},
     }
 
 
@@ -52,23 +54,21 @@ def open_zenoh(connect=None, listen=None):
     return zenoh.open(conf)
 
 
-def run(host, port, vehicle_id, connect, require_complete=False):
+def run(host, port, vehicle_id, connect):
     key = f"sdv/{vehicle_id}/tire_pressure"
     session = open_zenoh(connect)
     publisher = session.declare_publisher(key)
     log.info("Zenoh ready, publishing on '%s'%s", key, f" via {connect}" if connect else "")
-    latest = {}
     try:
         while True:
             try:
                 with VSSClient(host, port) as client:
                     log.info("Subscribed to Kuksa Databroker at %s:%s", host, port)
                     for updates in client.subscribe_current_values(list(FIELDS)):
-                        for path, dp in updates.items():
-                            if dp is not None and dp.value is not None:
-                                latest[path] = dp.value
-                        if latest and (not require_complete or len(latest) == len(FIELDS)):
-                            msg = build_message(vehicle_id, latest)
+                        changed = {path: dp.value for path, dp in updates.items()
+                                   if dp is not None and dp.value is not None}
+                        if changed:
+                            msg = build_message(vehicle_id, changed)
                             publisher.put(json.dumps(msg))
                             log.info("sent %s", msg["tirePressure_kPa"])
             except KeyboardInterrupt:
@@ -90,11 +90,9 @@ def main():
     parser.add_argument("--vehicle-id", default="sdv1")
     parser.add_argument("--connect", default=None,
                         help="Zenoh endpoint to connect to, e.g. tcp/34.1.2.3:7447 (optional)")
-    parser.add_argument("--require-complete", action="store_true",
-                        help="wait for all four wheel values before publishing")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
-    run(args.host, args.port, args.vehicle_id, args.connect, args.require_complete)
+    run(args.host, args.port, args.vehicle_id, args.connect)
 
 
 if __name__ == "__main__":

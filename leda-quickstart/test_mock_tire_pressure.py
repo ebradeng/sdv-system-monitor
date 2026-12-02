@@ -1,4 +1,6 @@
-from mock_tire_pressure import NORMAL_KPA, SIGNALS, TirePressureMock
+import random
+
+from mock_tire_pressure import NORMAL_KPA, SIGNALS, TirePressureMock, next_delay
 
 
 def test_values_are_whole_numbers():
@@ -18,3 +20,11 @@ def test_values_change():
 
 def test_four_tires():
     assert len(set(SIGNALS.values())) == 4
+
+
+def test_delays_are_mostly_short_and_sometimes_late():
+    rng = random.Random(4)
+    delays = [next_delay(rng) for _ in range(1000)]
+    assert all(0.5 <= d <= 6 for d in delays)
+    late = sum(d >= 3 for d in delays)
+    assert 0 < late < 200  # about 10% late

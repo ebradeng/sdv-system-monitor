@@ -135,7 +135,7 @@ if data["container_name"] == "sdv-http-bridge":
 ensure_container zenoh-router docker.io/eclipse/zenoh:1.10.1
 ensure_container sdv-tire-connector docker.io/library/sdv-telemetry:tire-v1 \
     python /app/zenoh_connector.py --host 127.0.0.1 --port 30555 \
-    --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447 --require-complete
+    --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447
 ensure_container sdv-signal-connector docker.io/library/sdv-telemetry:tire-v1 \
     python /app/generic_signal.py bridge --host 127.0.0.1 --port 30555 \
     --signal "$signal" --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447

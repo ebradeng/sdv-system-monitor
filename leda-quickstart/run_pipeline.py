@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Start the Leda quickstart and send the generic signal through it, in one command.
+"""Start the Leda quickstart and send data through it, in one command.
 
-    python run_pipeline.py            # local receiver, no API key needed
+    python run_pipeline.py            # generic signal to the local receiver, no API key needed
+    python run_pipeline.py --tires    # tire pressure instead, each tire sent on its own
     python run_pipeline.py --cloud    # Cloud Run, needs secrets/cloud_api_key
     python run_pipeline.py --stop     # shut Leda down
 
@@ -29,6 +30,9 @@ IMAGES = {
     "zenoh-1.10.1.tar": "eclipse/zenoh:1.10.1",
     "sdv-telemetry-tire-v1.tar": "sdv-telemetry:tire-v1",
 }
+# Files baked into the telemetry image; if any is newer than the archive, rebuild it.
+TELEMETRY_SOURCES = ["Dockerfile.telemetry", "requirements.txt", "mock_tire_pressure.py",
+                     "zenoh_connector.py", "zenoh_to_cloud.py", "generic_signal.py"]
 
 
 def say(msg):
@@ -95,9 +99,9 @@ def build_images():
     (HERE / "images").mkdir(exist_ok=True)
     for tar, image in IMAGES.items():
         out = HERE / "images" / tar
-        if out.exists():
+        if out.exists() and not stale(out, image):
             continue
-        say(f"Building {tar} (one time only)")
+        say(f"Building {tar}")
         if image.startswith("eclipse/"):
             run(["docker", "pull", "--platform", "linux/amd64", image])
         else:
@@ -105,6 +109,14 @@ def build_images():
                  "-f", "Dockerfile.telemetry", "-t", image, "."])
         run(["docker", "image", "save", "--platform", "linux/amd64",
              "--output", str(out), image])
+
+
+def stale(archive, image):
+    """True if the telemetry code changed after its image archive was saved."""
+    if image.startswith("eclipse/"):
+        return False
+    built = archive.stat().st_mtime
+    return any((HERE / f).stat().st_mtime > built for f in TELEMETRY_SOURCES)
 
 
 def check_key(cloud):
@@ -183,6 +195,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cloud", action="store_true", help="send to Cloud Run instead of the local receiver")
     ap.add_argument("--stop", action="store_true", help="shut Leda down and exit")
+    ap.add_argument("--tires", action="store_true",
+                    help="run the tire pressure mock (each tire sent on its own) instead of the generic signal")
     ap.add_argument("--signal", default=DEFAULT_SIGNAL, help="VSS signal to carry")
     ap.add_argument("--kuksa-port", type=int, default=55555, help="host port for Kuksa")
     args = ap.parse_args()
@@ -198,7 +212,8 @@ def main():
     build_images()
     port = pick_port(args.kuksa_port)
     url = CLOUD_URL if args.cloud else LOCAL_URL
-    say(f"Mode: {'Cloud Run' if args.cloud else 'local receiver'}, signal {args.signal}, Kuksa on port {port}")
+    data = "tire pressure" if args.tires else f"signal {args.signal}"
+    say(f"Mode: {'Cloud Run' if args.cloud else 'local receiver'}, {data}, Kuksa on port {port}")
     start_leda(url, port, args.signal)
     wait_for_bootstrap()
 
@@ -207,8 +222,11 @@ def main():
                                args=(stop,), daemon=True)
     watcher.start()
     say("Feeding values. Ctrl+C to stop (Leda keeps running; --stop shuts it down)")
-    feeder = subprocess.Popen([sys.executable, "generic_signal.py", "feed",
-                               "--port", str(port), "--signal", args.signal], cwd=HERE)
+    if args.tires:
+        cmd = [sys.executable, "mock_tire_pressure.py", "--port", str(port)]
+    else:
+        cmd = [sys.executable, "generic_signal.py", "feed", "--port", str(port), "--signal", args.signal]
+    feeder = subprocess.Popen(cmd, cwd=HERE)
     try:
         feeder.wait()
     except KeyboardInterrupt:

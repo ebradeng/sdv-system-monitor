@@ -24,7 +24,7 @@ def test_message_with_only_some_tires_known():
     assert msg["tirePressure_kPa"] == {"rearRight": 215}
 
 
-def test_require_complete_waits_for_all_wheels(monkeypatch):
+def test_each_update_is_sent_with_only_the_tires_that_changed(monkeypatch):
     published = []
     paths = list(SIGNALS.values())
 
@@ -51,14 +51,15 @@ def test_require_complete_waits_for_all_wheels(monkeypatch):
             pass
 
         def subscribe_current_values(self, fields):
-            yield {paths[0]: SimpleNamespace(value=230)}
-            yield {path: SimpleNamespace(value=231) for path in paths[1:]}
+            yield {paths[0]: SimpleNamespace(value=230), paths[2]: None}  # rear left not known yet
+            yield {paths[1]: SimpleNamespace(value=231)}
+            yield {paths[2]: SimpleNamespace(value=228)}  # rear left arrives late
             raise KeyboardInterrupt
 
     monkeypatch.setattr(zenoh_connector, "open_zenoh", lambda connect: Session())
     monkeypatch.setattr(zenoh_connector, "VSSClient", Client)
-    zenoh_connector.run("localhost", 30555, "sdv1", None, require_complete=True)
-    assert len(published) == 1
-    assert published[0]["tirePressure_kPa"] == {
-        "frontLeft": 230, "frontRight": 231, "rearLeft": 231, "rearRight": 231
-    }
+    zenoh_connector.run("localhost", 30555, "sdv1", None)
+    assert [m["tirePressure_kPa"] for m in published] == [
+        {"frontLeft": 230}, {"frontRight": 231}, {"rearLeft": 228}
+    ]
+    assert all(m["vehicleId"] == "sdv1" for m in published)

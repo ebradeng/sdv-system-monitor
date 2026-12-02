@@ -19,13 +19,14 @@ cloud payload.
 
 ## One command
 
-`run_pipeline.py` does the steps below for the generic signal: it builds the
-image archives if they're missing, starts Leda, waits for the bootstrap, runs
+`run_pipeline.py` does the steps below: it builds the image archives if
+they're missing or the code changed, starts Leda, waits for the bootstrap, runs
 the feeder, and prints what arrives. Install the Python packages once with
 `pip install -r requirements.txt`, then:
 
 ```
-python run_pipeline.py            # local receiver, no API key needed
+python run_pipeline.py            # generic signal, local receiver, no API key needed
+python run_pipeline.py --tires    # tire pressure, each tire sent on its own
 python run_pipeline.py --cloud    # Cloud Run, needs secrets/cloud_api_key
 python run_pipeline.py --stop     # shut Leda down
 ```
@@ -110,8 +111,21 @@ py -3.11 -m venv .venv
 ```
 
 Inspect the bridge's Kanto logs for successful HTTP responses or explicit
-errors. The connector waits for all four wheels before publishing, using
-vehicle ID `sdv1`. Cloud delivery requires a valid API key.
+errors. Cloud delivery requires a valid API key.
+
+Each tire reading is published as soon as it arrives, tagged with vehicle ID
+`sdv1`, and the message holds only the tires that just changed:
+
+```json
+{"vehicleId": "sdv1", "timestamp": "...", "tirePressure_kPa": {"rearLeft": 231}}
+```
+
+Tires may arrive together, one at a time, or late. The dashboard should keep
+the latest value of each tire per `vehicleId` (for example
+`stats latest(tirePressure_kPa.rearLeft) by vehicleId` in Splunk), so a late
+tire updates only its own vehicle and vehicles never mix. The mock sends each
+tire on its own random schedule, sometimes a few seconds late; pass
+`--together` to send all four at once every second.
 
 The quickstart VM filesystem lives inside its outer container: deleting or
 recreating that container discards guest changes unless storage is separately
@@ -121,8 +135,8 @@ persisted. Bootstrap stages the images again in a new container.
 
 `generic_signal.py` carries one signal of any VSS path through the same
 Kuksa -> Zenoh path, to show the pipeline is not specific to tire pressure.
-The tire path waits for four wheels and nests them under `tirePressure_kPa`;
-that shape does not generalise, so this publishes one reading at a time:
+The tire path nests its values under `tirePressure_kPa`; that shape does not
+generalise, so this publishes one signal per message:
 
 ```json
 {"vehicleId": "sdv1", "timestamp": "...", "signal": "Vehicle.Speed", "value": 51.07}
