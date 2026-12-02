@@ -141,6 +141,27 @@ ensure_container sdv-signal-connector docker.io/library/sdv-telemetry:tire-v1 \
     --signal "$signal" --vehicle-id "$vehicle_id" --connect tcp/127.0.0.1:7447
 ensure_container sdv-http-bridge docker.io/library/sdv-telemetry:tire-v1 \
     sh -c "SDV_API_KEY=\"\$(cat /run/sdv-secrets/cloud_api_key)\"; export SDV_API_KEY; exec python /app/zenoh_to_cloud.py --connect tcp/127.0.0.1:7447 --url $http_url"
+
+# Leda's own auto-deployer pulls the Kuksa databroker from ghcr.io on first boot.
+# If that pull fails (for example a 503 from ghcr.io) it does not try again, so
+# restart it until the databroker is running.
+databroker_running() {
+    kanto-cm list | awk -F'|' '{gsub(/[ \t]/, "", $2); gsub(/[ \t]/, "", $4)} $2 == "databroker" && $4 == "Running" {found = 1} END {exit !found}'
+}
+attempt=0
+until databroker_running; do
+    attempt=$((attempt + 1))
+    if [ "$attempt" -ge 60 ]; then
+        echo "Kuksa databroker did not start; check: journalctl -u kanto-auto-deployer" >&2
+        exit 1
+    fi
+    if [ $((attempt % 16)) -eq 0 ]; then
+        echo "Kuksa databroker not running yet; restarting kanto-auto-deployer"
+        systemctl restart kanto-auto-deployer
+    fi
+    sleep 15
+done
+echo "Kuksa databroker is running"
 GUEST
 
 touch /tmp/sdv-bootstrap-ready

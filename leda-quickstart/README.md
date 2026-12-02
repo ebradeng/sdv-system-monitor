@@ -1,10 +1,23 @@
 # Leda Docker quickstart tire-pressure test
 
-This folder is an independent copy of the newer, single-vehicle quickstart
-implementation. The original Leda implementation remains in `../leda`.
+This folder runs two simulated vehicles, each in its own Eclipse Leda. The
+original Leda implementation remains in `../leda`.
 Run the commands below from this folder in PowerShell.
 
-The Compose service starts the original quickstart entrypoint, a local HTTP
+| Vehicle | Compose service | Container | Vehicle ID | Kuksa host port |
+|---|---|---|---|---|
+| 1 | `leda_car_1` | `leda_1` | `sdv1` | 55555 |
+| 2 | `leda_car_2` | `leda_2` | `sdv2` | 55655 |
+
+Every message carries its `vehicleId`, so the dashboard keeps each vehicle
+apart. Each Leda VM uses 2 GB of memory and 4 CPU cores, so two vehicles need
+about 5 GB available to Docker (Docker Desktop > Settings > Resources). On
+Apple silicon the x86 VMs are emulated and boot slowly; start one with
+`--vehicles 1` or `docker compose up -d leda_car_1`. More vehicles can be added
+to `compose.yaml` the same way (new service, container name, VEHICLE_ID and port).
+The commands below use `leda_1` / `leda_car_1`; swap the number for another vehicle.
+
+Each Compose service starts the original quickstart entrypoint, a local HTTP
 test receiver, and `scripts/bootstrap-leda.sh`. Bootstrap waits for Leda and
 Kanto, imports the Zenoh router and tire telemetry image archives into Leda,
 and starts four host-networked Kanto containers: `zenoh-router`,
@@ -20,21 +33,23 @@ cloud payload.
 ## One command
 
 `run_pipeline.py` does the steps below: it builds the image archives if
-they're missing or the code changed, starts Leda, waits for the bootstrap, runs
-the feeder, and prints what arrives. Install the Python packages once with
+they're missing or the code changed, starts the vehicles, waits for every
+bootstrap, runs the sensors, and prints what arrives. Install the Python packages once with
 `pip install -r requirements.txt`, then:
 
 ```
-python run_pipeline.py            # generic signal, local receiver, no API key needed
-python run_pipeline.py --tires    # tire pressure, each tire sent on its own
-python run_pipeline.py --cloud    # Cloud Run, needs secrets/cloud_api_key
-python run_pipeline.py --stop     # shut Leda down
+python run_pipeline.py --tires               # both vehicles, tire pressure, local receiver
+python run_pipeline.py --tires --vehicles 1  # only sdv1
+python run_pipeline.py                       # generic signal instead of tires
+python run_pipeline.py --tires --cloud       # Cloud Run, needs secrets/cloud_api_key
+python run_pipeline.py --stop                # shut every vehicle down
 ```
 
-Ctrl+C stops the feeder and leaves Leda running, so the next run skips the
-boot. Switching between local and `--cloud` recreates Leda, which means a full
-boot again. If port 55555 is taken, the script picks a free port nearby.
-`--signal` picks a different VSS signal.
+One mock sensor feeds both vehicles in turn, and each received line shows its
+vehicle ID (`[sdv2] received {...}`). Ctrl+C stops the sensors and leaves Leda running, so
+the next run skips the boot. Switching between local and `--cloud` recreates
+the vehicles, which means a full boot again. If a Kuksa port is taken, the
+script picks a free port nearby. `--signal` picks a different VSS signal.
 
 ## Prepare image archives
 
@@ -102,19 +117,19 @@ docker exec leda_1 ssh -p 2222 root@127.0.0.1 kanto-cm logs --tail 20 --name sdv
 ```
 
 Install the requirements in a Windows virtual environment, then run the
-sensor in a separate terminal:
+sensor; one run can feed both vehicles, each on its own Kuksa port:
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe .\mock_tire_pressure.py --host 127.0.0.1 --port 55555
+.\.venv\Scripts\python.exe .\mock_tire_pressure.py --car sdv1:55555 --car sdv2:55655
 ```
 
 Inspect the bridge's Kanto logs for successful HTTP responses or explicit
 errors. Cloud delivery requires a valid API key.
 
-Each tire reading is published as soon as it arrives, tagged with vehicle ID
-`sdv1`, and the message holds only the tires that just changed:
+Each tire reading is published as soon as it arrives, tagged with its
+vehicle's ID (`sdv1` or `sdv2`), and the message holds only the tires that just changed:
 
 ```json
 {"vehicleId": "sdv1", "timestamp": "...", "tirePressure_kPa": {"rearLeft": 231}}

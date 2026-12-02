@@ -1,27 +1,47 @@
+# Two simulated vehicles, each its own Eclipse Leda (one QEMU VM per container).
+# `docker compose up -d` starts both; `docker compose up -d leda_car_1` starts one.
+# Each Leda VM takes 2 GB of memory and 4 CPU cores.
+
+x-leda: &leda
+ image: ghcr.io/eclipse-leda/leda-distro/leda-quickstart-x86
+ platform: linux/amd64 #the image is x86 only; runs emulated on Apple silicon
+ entrypoint: ["/bin/sh", "/startup_mounts/scripts/quickstart-entrypoint.sh"]
+ stdin_open: true
+ tty: true
+ ipc: "host"
+ extra_hosts:
+  - "host.docker.internal:host-gateway" #for testing using localhost in place of cloud endpoint
+ volumes:
+  - .:/startup_mounts
+ healthcheck:
+  test: ["CMD-SHELL", "test -f /tmp/sdv-bootstrap-ready && ! test -f /tmp/sdv-bootstrap-error && kill -0 $$(cat /tmp/sdv-local-receiver.pid)"]
+  interval: 15s
+  timeout: 5s
+  retries: 5
+  start_period: 10m
+
+x-env: &env
+ SDV_SIGNAL: ${SDV_SIGNAL:-Vehicle.Exterior.AirTemperature} #one generic VSS signal carried next to tire pressure
+ SDV_HTTP_URL: ${SDV_HTTP_URL:-https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app} #http://10.0.2.2:18080 for the local receiver
+
 services:
  leda_car_1:
-  image: ghcr.io/eclipse-leda/leda-distro/leda-quickstart-x86
-  platform: linux/amd64 #the image is x86 only; runs emulated on Apple silicon
+  <<: *leda
   container_name: leda_1
-  entrypoint: ["/bin/sh", "/startup_mounts/scripts/quickstart-entrypoint.sh"]
-  stdin_open: true
-  tty: true
-  ipc: "host"
   ports:
-   - "${KUKSA_HOST_PORT:-55555}:30555" #for KUKSA listening port (send stuff from python script on host machine into leda)
+   - "${KUKSA_PORT_1:-55555}:30555" #for KUKSA listening port (send stuff from python script on host machine into leda)
    - "7447:7447"  #for zenoh native protocol port
    - "8000:8000"  #zenoh default REST API port
-  extra_hosts:
-   - "host.docker.internal:host-gateway" #for testing using localhost in place of cloud endpoint
-  volumes:
-   - .:/startup_mounts
   environment:
-   - VEHICLE_ID=sdv1
-   - SDV_SIGNAL=${SDV_SIGNAL:-Vehicle.Exterior.AirTemperature} #one generic VSS signal carried next to tire pressure
-   - SDV_HTTP_URL=${SDV_HTTP_URL:-https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app} #http://10.0.2.2:18080 for the local receiver
-  healthcheck:
-   test: ["CMD-SHELL", "test -f /tmp/sdv-bootstrap-ready && ! test -f /tmp/sdv-bootstrap-error && kill -0 $$(cat /tmp/sdv-local-receiver.pid)"]
-   interval: 15s
-   timeout: 5s
-   retries: 5
-   start_period: 10m
+   <<: *env
+   VEHICLE_ID: sdv1
+
+ leda_car_2:
+  <<: *leda
+  container_name: leda_2
+  ports:
+   - "${KUKSA_PORT_2:-55655}:30555"
+  environment:
+   <<: *env
+   VEHICLE_ID: sdv2
+
