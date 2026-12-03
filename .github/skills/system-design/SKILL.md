@@ -20,12 +20,19 @@ the file is to be the place where intent is recorded, and an inferred answer
 presented as design quietly turns one person's guess into everybody's
 assumption.
 
+`python .github/skills/system-design/scripts/design_outline.py` prints the
+sections with line numbers and every line marked as open, planned or not yet
+verified, so you can cite `SystemDesign.md:<line>` and see quickly whether
+something is still undecided. `examples/answering-a-design-question.md` shows
+a question the design answers and one it doesn't.
+
 ## When code and design disagree
 
 Say so explicitly, and do not quietly change either one. Show both sides -
 what the design says, what the code does, with file and line. Either the code
 has a bug or the design is out of date, and that is a call for the team, not
 something to resolve by editing whichever is closer to hand.
+`examples/code-disagrees-with-design.md` shows how to report it.
 
 ## Updating it
 
@@ -43,6 +50,10 @@ being worth reading.
 Mark genuinely open questions as open. A design file that pretends to be
 complete is less useful than one that admits where the team has not decided yet.
 
+Before saving, go through `resources/decision-checklist.md`.
+`examples/updating-after-a-decision.md` shows a weak and a good update for a
+real decision.
+
 ## Structure
 
 Keep the file organised around the pipeline stages, so a reader can find the
@@ -55,3 +66,15 @@ and they break silently, which makes them worth writing down even when they
 feel obvious.
 
 Keep it short enough that people actually read it before making changes.
+`resources/stage-template.md` is the outline to use for a stage's section.
+
+## Supporting files
+
+| Path | Use it for |
+|---|---|
+| `scripts/design_outline.py` | Section outline with line numbers, plus open or unverified lines |
+| `examples/answering-a-design-question.md` | Citing the design, and saying when it is silent |
+| `examples/code-disagrees-with-design.md` | Reporting a disagreement without editing either side |
+| `examples/updating-after-a-decision.md` | Writing a decision with its reason and contracts |
+| `resources/stage-template.md` | Outline for describing one pipeline stage |
+| `resources/decision-checklist.md` | Checks before editing `SystemDesign.md` |
