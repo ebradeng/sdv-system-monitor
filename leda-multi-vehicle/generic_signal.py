@@ -6,7 +6,7 @@ module carries a single signal of any VSS path instead, to show the pipeline is
 not specific to tire pressure.
 
 Zenoh key:  sdv/<vehicle-id>/<topic>
-Payload:    {"vehicleId": "sdv1", "timestamp": "...",
+Payload:    {"vehicleId": "3", "timestamp": "...",
              "signal": "Vehicle.Speed", "value": 42.0}
 
 Feed a signal into Kuksa:
@@ -147,7 +147,7 @@ def main():
     p_feed.add_argument("--interval", type=float, default=1.0, help="seconds between writes")
 
     p_bridge = sub.add_parser("bridge", parents=[common], help="Kuksa -> Zenoh")
-    p_bridge.add_argument("--vehicle-id", default="sdv1")
+    p_bridge.add_argument("--vehicle-id", default="3")
     p_bridge.add_argument("--connect", default=None,
                           help="Zenoh endpoint to connect to, e.g. tcp/10.0.2.2:7447")
 

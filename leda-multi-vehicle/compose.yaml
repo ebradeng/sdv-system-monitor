@@ -34,7 +34,7 @@ services:
    - "8000:8000"  #zenoh default REST API port
   environment:
    <<: *env
-   VEHICLE_ID: sdv1
+   VEHICLE_ID: "3"
 
  leda_car_2:
   <<: *leda
@@ -43,5 +43,5 @@ services:
    - "${KUKSA_PORT_2:-55655}:30555"
   environment:
    <<: *env
-   VEHICLE_ID: sdv2
+   VEHICLE_ID: "4"
 
