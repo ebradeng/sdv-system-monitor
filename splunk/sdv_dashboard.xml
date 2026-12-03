@@ -1,0 +1,298 @@
+<form version="1.1" theme="dark">
+  <label>SDV System Monitor</label>
+  <description>Live vehicle sensor monitoring</description>
+
+  <fieldset submitButton="false" autoRun="true">
+    <input type="dropdown" token="vehicle" searchWhenChanged="true">
+      <label>Select Vehicle</label>
+      <selectFirstChoice>true</selectFirstChoice>
+      <search>
+        <query>
+          index=sdv source="google-cloud-pubsub"
+          | spath
+          | search vehicleId=*
+          | stats max(_time) as lastSeen by vehicleId
+          | sort - lastSeen
+          | table vehicleId
+        </query>
+        <earliest>-15m</earliest>
+        <latest>now</latest>
+        <refresh>15s</refresh>
+      </search>
+      <fieldForLabel>vehicleId</fieldForLabel>
+      <fieldForValue>vehicleId</fieldForValue>
+    </input>
+  </fieldset>
+
+  <row>
+    <panel>
+      <title>Front Left Tire (kPa)</title>
+      <chart>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="front_left_tire_kpa" OR signal="Vehicle.Chassis.Axle.Row1.Wheel.Left.Tire.Pressure")
+            | stats latest(value) as pressure
+            | eval pressure=round(pressure,0)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="charting.chart">radialGauge</option>
+        <option name="charting.chart.style">minimal</option>
+        <option name="charting.chart.rangeValues">[0,190,210,250,270,350]</option>
+        <option name="charting.gaugeColors">[0xD94E4E,0xF9C74F,0x53B987,0xF9C74F,0xD94E4E]</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+
+    <panel>
+      <title>Front Right Tire (kPa)</title>
+      <chart>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="front_right_tire_kpa" OR signal="Vehicle.Chassis.Axle.Row1.Wheel.Right.Tire.Pressure")
+            | stats latest(value) as pressure
+            | eval pressure=round(pressure,0)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="charting.chart">radialGauge</option>
+        <option name="charting.chart.style">minimal</option>
+        <option name="charting.chart.rangeValues">[0,190,210,250,270,350]</option>
+        <option name="charting.gaugeColors">[0xD94E4E,0xF9C74F,0x53B987,0xF9C74F,0xD94E4E]</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+
+    <panel>
+      <title>Rear Left Tire (kPa)</title>
+      <chart>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="rear_left_tire_kpa" OR signal="Vehicle.Chassis.Axle.Row2.Wheel.Left.Tire.Pressure")
+            | stats latest(value) as pressure
+            | eval pressure=round(pressure,0)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="charting.chart">radialGauge</option>
+        <option name="charting.chart.style">minimal</option>
+        <option name="charting.chart.rangeValues">[0,190,210,250,270,350]</option>
+        <option name="charting.gaugeColors">[0xD94E4E,0xF9C74F,0x53B987,0xF9C74F,0xD94E4E]</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+
+    <panel>
+      <title>Rear Right Tire (kPa)</title>
+      <chart>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="rear_right_tire_kpa" OR signal="Vehicle.Chassis.Axle.Row2.Wheel.Right.Tire.Pressure")
+            | stats latest(value) as pressure
+            | eval pressure=round(pressure,0)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="charting.chart">radialGauge</option>
+        <option name="charting.chart.style">minimal</option>
+        <option name="charting.chart.rangeValues">[0,190,210,250,270,350]</option>
+        <option name="charting.gaugeColors">[0xD94E4E,0xF9C74F,0x53B987,0xF9C74F,0xD94E4E]</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Battery Charge</title>
+      <single>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="battery_charge_pct" OR signal="Vehicle.Powertrain.TractionBattery.StateOfCharge.Displayed")
+            | stats latest(value) as reading
+            | eval reading=round(reading,1)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="unit">%</option>
+        <option name="underLabel">Battery Level</option>
+        <option name="useColors">1</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[15,30]</option>
+        <option name="rangeColors">["0xEF4444","0xF59E0B","0x22C55E"]</option>
+        <option name="height">180</option>
+      </single>
+    </panel>
+
+    <panel>
+      <title>Cabin Temperature</title>
+      <single>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="cabin_temp_c" OR signal="Vehicle.Cabin.HVAC.AmbientAirTemperature")
+            | stats latest(value) as reading
+            | eval reading=round(reading,1)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="unit">°C</option>
+        <option name="underLabel">Cabin Air Temperature</option>
+        <option name="useColors">1</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[18,21,25,28]</option>
+        <option name="rangeColors">["0x2563EB","0x06B6D4","0x22C55E","0xF59E0B","0xEF4444"]</option>
+        <option name="height">180</option>
+      </single>
+    </panel>
+
+    <panel>
+      <title>Washer Fluid Level</title>
+      <single>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" (signal="washer_fluid_pct" OR signal="Vehicle.Body.Windshield.Front.WasherFluid.Level")
+            | stats latest(value) as reading
+            | eval reading=round(reading,0)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="unit">%</option>
+        <option name="underLabel">Windshield Washer Fluid</option>
+        <option name="useColors">1</option>
+        <option name="colorBy">value</option>
+        <option name="colorMode">block</option>
+        <option name="rangeValues">[15,30]</option>
+        <option name="rangeColors">["0xEF4444","0xF59E0B","0x22C55E"]</option>
+        <option name="height">180</option>
+      </single>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Vehicle Speed (km/h)</title>
+      <chart>
+        <search>
+          <query>
+            index=sdv
+            | spath
+            | search vehicleId="$vehicle$" (signal="Vehicle.Speed" OR signal="speed_kmh")
+            | stats latest(value) as speed
+            | eval speed=round(speed,1)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="charting.chart">radialGauge</option>
+        <option name="charting.chart.style">minimal</option>
+        <option name="charting.chart.rangeValues">[0,81,111,180]</option>
+        <option name="charting.gaugeColors">[0xE5E7EB,0xFACC15,0xEF4444]</option>
+        <option name="height">260</option>
+      </chart>
+    </panel>
+
+    <panel>
+      <title>Position X (Longitude)</title>
+      <single>
+        <search>
+          <query>
+            index=sdv
+            | spath
+            | search vehicleId="$vehicle$" (signal="Vehicle.CurrentLocation.Longitude" OR signal="position_x")
+            | stats latest(value) as reading
+            | eval reading=printf("%.8f",reading)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="underLabel">Longitude</option>
+        <option name="height">180</option>
+      </single>
+    </panel>
+
+    <panel>
+      <title>Position Y (Latitude)</title>
+      <single>
+        <search>
+          <query>
+            index=sdv
+            | spath
+            | search vehicleId="$vehicle$" (signal="Vehicle.CurrentLocation.Latitude" OR signal="position_y")
+            | stats latest(value) as reading
+            | eval reading=printf("%.8f",reading)
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+        <option name="underLabel">Latitude</option>
+        <option name="height">180</option>
+      </single>
+    </panel>
+  </row>
+
+  <row>
+    <panel>
+      <title>Latest Sensor Readings - $vehicle$</title>
+      <table>
+        <search>
+          <query>
+            index=sdv source="google-cloud-pubsub"
+            | spath
+            | search vehicleId="$vehicle$" signal=*
+            | eval signal=case(
+                signal="Vehicle.Chassis.Axle.Row1.Wheel.Left.Tire.Pressure","front_left_tire_kpa",
+                signal="Vehicle.Chassis.Axle.Row1.Wheel.Right.Tire.Pressure","front_right_tire_kpa",
+                signal="Vehicle.Chassis.Axle.Row2.Wheel.Left.Tire.Pressure","rear_left_tire_kpa",
+                signal="Vehicle.Chassis.Axle.Row2.Wheel.Right.Tire.Pressure","rear_right_tire_kpa",
+                signal="Vehicle.Powertrain.TractionBattery.StateOfCharge.Displayed","battery_charge_pct",
+                signal="Vehicle.Cabin.HVAC.AmbientAirTemperature","cabin_temp_c",
+                signal="Vehicle.Body.Windshield.Front.WasherFluid.Level","washer_fluid_pct",
+                signal="speed_kmh","Vehicle.Speed",
+                signal="position_x","Vehicle.CurrentLocation.Longitude",
+                signal="position_y","Vehicle.CurrentLocation.Latitude",
+                true(),signal)
+            | stats latest(value) as value by signal
+            | eval value=if(signal="Vehicle.CurrentLocation.Latitude" OR signal="Vehicle.CurrentLocation.Longitude",printf("%.8f",value),tostring(round(value,1)))
+            | sort signal
+          </query>
+          <earliest>0</earliest>
+          <latest>now</latest>
+          <refresh>5s</refresh>
+        </search>
+      </table>
+    </panel>
+  </row>
+</form>
