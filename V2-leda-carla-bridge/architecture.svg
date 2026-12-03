@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1110" viewBox="0 0 1600 1110" role="img" aria-labelledby="title desc">
+  <title id="title">SDV system monitor current implementation</title>
+  <desc id="desc">Windows runs CARLA, a CARLA Python client, a Python HTTP bridge, and mock sensors. The bridge and mock sensors write to the matching Kuksa Databroker in up to four Leda guests. Each Leda OS runs a Zenoh router and Kuksa-to-Zenoh and Zenoh-to-HTTP Kanto containers. HTTP output can go to a local receiver through an outer-container relay or directly to Cloud Run. Cloud Run acceptance was observed for two guests; downstream Pub/Sub and Splunk delivery is unverified.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155"/>
+    </marker>
+    <marker id="arrow-planned" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#7c3aed"/>
+    </marker>
+    <style>
+      text { font-family: Arial, sans-serif; fill: #172033; }
+      .title { font-size: 25px; font-weight: bold; }
+      .sub { font-size: 15px; fill: #475569; }
+      .heading { font-size: 18px; font-weight: bold; }
+      .label { font-size: 15px; font-weight: bold; }
+      .small { font-size: 13px; }
+      .tiny { font-size: 12px; }
+      .outer { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
+      .docker { fill: #e8f4ff; stroke: #2563a6; stroke-width: 2; }
+      .qemu { fill: #fff; stroke: #7893ae; stroke-width: 1.5; }
+      .leda { fill: #effcf5; stroke: #25835b; stroke-width: 1.5; }
+      .stage { fill: #fff; stroke: #475569; stroke-width: 1.4; }
+      .cloud { fill: #eef4ff; stroke: #4f70ac; stroke-width: 2; }
+      .future { fill: #faf5ff; stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 7 5; }
+      .flow { fill: none; stroke: #334155; stroke-width: 2; marker-end: url(#arrow); }
+      .planned-flow { fill: none; stroke: #7c3aed; stroke-width: 2; stroke-dasharray: 7 5; marker-end: url(#arrow-planned); }
+    </style>
+  </defs>
+
+  <text x="30" y="38" class="title">SDV system monitor — current implementation</text>
+  <text x="30" y="63" class="sub">Windows host → CARLA / mock sensors → Kuksa in Leda → Zenoh → HTTP receiver</text>
+
+  <rect x="25" y="85" width="1080" height="950" rx="14" class="outer"/>
+  <text x="45" y="112" class="heading">Windows 11 simulation host</text>
+  <text x="45" y="134" class="small">Development host: four Leda guests without CARLA, or two guests with CARLA and host scripts.</text>
+
+  <rect x="45" y="205" width="220" height="90" rx="8" class="stage"/>
+  <text x="155" y="236" text-anchor="middle" class="label">Python mock sensors</text>
+  <text x="155" y="259" text-anchor="middle" class="small">Write directly to Kuksa ports</text>
+  <path d="M 265 250 H 275 V 245 H 300" class="flow"/>
+  <path d="M 265 250 H 275 V 435 H 300" class="flow"/>
+  <path d="M 265 250 H 275 V 625 H 300" class="flow"/>
+  <path d="M 265 250 H 275 V 815 H 300" class="flow"/>
+
+  <rect x="45" y="350" width="220" height="75" rx="8" class="stage"/>
+  <text x="155" y="379" text-anchor="middle" class="label">CARLA server</text>
+  <text x="155" y="402" text-anchor="middle" class="small">CARLA 0.9.16 · localhost:2000</text>
+  <path d="M 155 425 V 445" class="flow"/>
+  <rect x="45" y="450" width="220" height="90" rx="8" class="stage"/>
+  <text x="155" y="478" text-anchor="middle" class="label">CARLA Python script</text>
+  <text x="155" y="501" text-anchor="middle" class="small">carla_four.py · four cars</text>
+  <text x="155" y="521" text-anchor="middle" class="small">Speed + latitude/longitude</text>
+  <path d="M 155 540 V 560" class="flow"/>
+  <rect x="45" y="565" width="220" height="105" rx="8" class="stage"/>
+  <text x="155" y="593" text-anchor="middle" class="label">Python vehicle bridge</text>
+  <text x="155" y="616" text-anchor="middle" class="small">POST /updates · 127.0.0.1:18081</text>
+  <text x="155" y="638" text-anchor="middle" class="small">Route vehicle ID to Kuksa port</text>
+  <path d="M 265 615 H 282 V 258 H 300" class="flow"/>
+  <path d="M 265 615 H 282 V 448 H 300" class="flow"/>
+  <path d="M 265 615 H 282 V 638 H 300" class="flow"/>
+  <path d="M 265 615 H 282 V 828 H 300" class="flow"/>
+
+  <g transform="translate(300 150)">
+    <rect width="745" height="172" rx="8" class="docker"/>
+    <text x="14" y="21" class="label">Compose leda1 / leda_four_1 · vehicle 1 · host port 15556</text>
+    <rect x="12" y="30" width="721" height="132" rx="6" class="qemu"/>
+    <text x="24" y="49" class="small">QEMU x86_64</text>
+    <rect x="24" y="57" width="697" height="94" rx="5" class="leda"/>
+    <text x="36" y="75" class="small">Leda OS</text>
+    <rect x="38" y="86" width="145" height="49" rx="4" class="stage"/>
+    <text x="110" y="106" text-anchor="middle" class="tiny">Kuksa Databroker</text>
+    <text x="110" y="123" text-anchor="middle" class="tiny">guest TCP :30555</text>
+    <path d="M 183 110 H 191" class="flow"/>
+    <rect x="195" y="86" width="168" height="49" rx="4" class="stage"/>
+    <text x="279" y="106" text-anchor="middle" class="tiny">Kanto: sdv-kuksa-to-zenoh</text>
+    <text x="279" y="123" text-anchor="middle" class="tiny">Kuksa signals → Zenoh</text>
+    <path d="M 363 110 H 367" class="flow"/>
+    <rect x="371" y="86" width="140" height="49" rx="4" class="stage"/>
+    <text x="441" y="106" text-anchor="middle" class="tiny">Kanto: zenoh-router</text>
+    <text x="441" y="123" text-anchor="middle" class="tiny">Zenoh 1.10.1</text>
+    <path d="M 511 110 H 515" class="flow"/>
+    <rect x="519" y="86" width="190" height="49" rx="4" class="stage"/>
+    <text x="614" y="106" text-anchor="middle" class="tiny">Kanto: sdv-zenoh-to-http</text>
+    <text x="614" y="123" text-anchor="middle" class="tiny">HTTP forwarder</text>
+  </g>
+  <g transform="translate(300 340)">
+    <rect width="745" height="172" rx="8" class="docker"/>
+    <text x="14" y="21" class="label">Compose leda2 / leda_four_2 · vehicle 2 · host port 15557</text>
+    <rect x="12" y="30" width="721" height="132" rx="6" class="qemu"/>
+    <text x="24" y="49" class="small">QEMU x86_64</text>
+    <rect x="24" y="57" width="697" height="94" rx="5" class="leda"/>
+    <text x="36" y="75" class="small">Leda OS</text>
+    <rect x="38" y="86" width="145" height="49" rx="4" class="stage"/>
+    <text x="110" y="106" text-anchor="middle" class="tiny">Kuksa Databroker</text>
+    <text x="110" y="123" text-anchor="middle" class="tiny">guest TCP :30555</text>
+    <path d="M 183 110 H 191" class="flow"/>
+    <rect x="195" y="86" width="168" height="49" rx="4" class="stage"/>
+    <text x="279" y="106" text-anchor="middle" class="tiny">Kanto: sdv-kuksa-to-zenoh</text>
+    <text x="279" y="123" text-anchor="middle" class="tiny">Kuksa signals → Zenoh</text>
+    <path d="M 363 110 H 367" class="flow"/>
+    <rect x="371" y="86" width="140" height="49" rx="4" class="stage"/>
+    <text x="441" y="106" text-anchor="middle" class="tiny">Kanto: zenoh-router</text>
+    <text x="441" y="123" text-anchor="middle" class="tiny">Zenoh 1.10.1</text>
+    <path d="M 511 110 H 515" class="flow"/>
+    <rect x="519" y="86" width="190" height="49" rx="4" class="stage"/>
+    <text x="614" y="106" text-anchor="middle" class="tiny">Kanto: sdv-zenoh-to-http</text>
+    <text x="614" y="123" text-anchor="middle" class="tiny">HTTP forwarder</text>
+  </g>
+  <g transform="translate(300 530)">
+    <rect width="745" height="172" rx="8" class="docker"/>
+    <text x="14" y="21" class="label">Compose leda3 / leda_four_3 · vehicle 3 · host port 15558</text>
+    <rect x="12" y="30" width="721" height="132" rx="6" class="qemu"/>
+    <text x="24" y="49" class="small">QEMU x86_64</text>
+    <rect x="24" y="57" width="697" height="94" rx="5" class="leda"/>
+    <text x="36" y="75" class="small">Leda OS</text>
+    <rect x="38" y="86" width="145" height="49" rx="4" class="stage"/>
+    <text x="110" y="106" text-anchor="middle" class="tiny">Kuksa Databroker</text>
+    <text x="110" y="123" text-anchor="middle" class="tiny">guest TCP :30555</text>
+    <path d="M 183 110 H 191" class="flow"/>
+    <rect x="195" y="86" width="168" height="49" rx="4" class="stage"/>
+    <text x="279" y="106" text-anchor="middle" class="tiny">Kanto: sdv-kuksa-to-zenoh</text>
+    <text x="279" y="123" text-anchor="middle" class="tiny">Kuksa signals → Zenoh</text>
+    <path d="M 363 110 H 367" class="flow"/>
+    <rect x="371" y="86" width="140" height="49" rx="4" class="stage"/>
+    <text x="441" y="106" text-anchor="middle" class="tiny">Kanto: zenoh-router</text>
+    <text x="441" y="123" text-anchor="middle" class="tiny">Zenoh 1.10.1</text>
+    <path d="M 511 110 H 515" class="flow"/>
+    <rect x="519" y="86" width="190" height="49" rx="4" class="stage"/>
+    <text x="614" y="106" text-anchor="middle" class="tiny">Kanto: sdv-zenoh-to-http</text>
+    <text x="614" y="123" text-anchor="middle" class="tiny">HTTP forwarder</text>
+  </g>
+  <g transform="translate(300 720)">
+    <rect width="745" height="172" rx="8" class="docker"/>
+    <text x="14" y="21" class="label">Compose leda4 / leda_four_4 · vehicle 4 · host port 15559</text>
+    <rect x="12" y="30" width="721" height="132" rx="6" class="qemu"/>
+    <text x="24" y="49" class="small">QEMU x86_64</text>
+    <rect x="24" y="57" width="697" height="94" rx="5" class="leda"/>
+    <text x="36" y="75" class="small">Leda OS</text>
+    <rect x="38" y="86" width="145" height="49" rx="4" class="stage"/>
+    <text x="110" y="106" text-anchor="middle" class="tiny">Kuksa Databroker</text>
+    <text x="110" y="123" text-anchor="middle" class="tiny">guest TCP :30555</text>
+    <path d="M 183 110 H 191" class="flow"/>
+    <rect x="195" y="86" width="168" height="49" rx="4" class="stage"/>
+    <text x="279" y="106" text-anchor="middle" class="tiny">Kanto: sdv-kuksa-to-zenoh</text>
+    <text x="279" y="123" text-anchor="middle" class="tiny">Kuksa signals → Zenoh</text>
+    <path d="M 363 110 H 367" class="flow"/>
+    <rect x="371" y="86" width="140" height="49" rx="4" class="stage"/>
+    <text x="441" y="106" text-anchor="middle" class="tiny">Kanto: zenoh-router</text>
+    <text x="441" y="123" text-anchor="middle" class="tiny">Zenoh 1.10.1</text>
+    <path d="M 511 110 H 515" class="flow"/>
+    <rect x="519" y="86" width="190" height="49" rx="4" class="stage"/>
+    <text x="614" y="106" text-anchor="middle" class="tiny">Kanto: sdv-zenoh-to-http</text>
+    <text x="614" y="123" text-anchor="middle" class="tiny">HTTP forwarder</text>
+  </g>
+
+  <rect x="45" y="730" width="220" height="112" rx="8" class="stage"/>
+  <text x="155" y="758" text-anchor="middle" class="label">Local HTTP receiver</text>
+  <text x="155" y="781" text-anchor="middle" class="small">Windows host · port 18080</text>
+  <text x="155" y="803" text-anchor="middle" class="tiny">Guest → outer-container relay</text>
+  <text x="155" y="823" text-anchor="middle" class="tiny">→ host.docker.internal:18080</text>
+
+  <text x="310" y="933" class="small">Each Leda OS: Kuksa → Kanto sdv-kuksa-to-zenoh → zenoh-router → sdv-zenoh-to-http.</text>
+  <text x="310" y="956" class="small">Host ports 15556–15559 map one-to-one to each guest's Kuksa TCP port 30555.</text>
+  <text x="310" y="979" class="small">HTTP_TARGET_URL selects Cloud Run or local mode (via each outer-container relay).</text>
+  <text x="310" y="1002" class="small">Cloud HTTP body: vehicleId, signal, value, timestamp (one VSS signal per update).</text>
+
+  <path d="M 981 260 H 1073 V 337 H 1160" class="flow"/>
+  <path d="M 981 450 H 1073 V 337 H 1160" class="flow"/>
+  <path d="M 981 640 H 1073 V 337 H 1160" class="flow"/>
+  <path d="M 981 830 H 1073 V 337 H 1160" class="flow"/>
+  <text x="1083" y="308" class="small">HTTPS POST</text>
+  <rect x="1165" y="290" width="375" height="90" rx="8" class="cloud"/>
+  <text x="1352" y="324" text-anchor="middle" class="label">Google Cloud Run</text>
+  <text x="1352" y="347" text-anchor="middle" class="small">HTTP receiver · HTTP 200 seen from two guests</text>
+  <path d="M 1352 380 V 420" class="planned-flow"/>
+  <rect x="1165" y="425" width="375" height="75" rx="8" class="future"/>
+  <text x="1352" y="457" text-anchor="middle" class="label">Google Cloud Pub/Sub</text>
+  <text x="1352" y="478" text-anchor="middle" class="small">Downstream delivery not verified</text>
+  <path d="M 1352 500 V 557" class="planned-flow"/>
+  <rect x="1140" y="562" width="425" height="270" rx="12" class="future"/>
+  <text x="1160" y="588" class="heading">Separate machine · downstream unverified</text>
+  <rect x="1165" y="610" width="375" height="62" rx="8" class="future"/>
+  <text x="1352" y="647" text-anchor="middle" class="label">Pub/Sub-to-Splunk bridge</text>
+  <path d="M 1352 672 V 700" class="planned-flow"/>
+  <rect x="1165" y="705" width="375" height="100" rx="8" class="future"/>
+  <text x="1352" y="740" text-anchor="middle" class="label">Splunk HTTP Event Collector</text>
+  <text x="1352" y="766" text-anchor="middle" class="small">Index and dashboard</text>
+  <text x="30" y="1080" class="sub">Solid paths are implemented. Dashed purple paths are configured downstream targets that have not been verified.</text>
+</svg>

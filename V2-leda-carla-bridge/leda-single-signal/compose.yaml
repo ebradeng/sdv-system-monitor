@@ -1,0 +1,22 @@
+services:
+  leda_single_signal:
+    image: ghcr.io/eclipse-leda/leda-distro/leda-quickstart-x86
+    container_name: leda_single_signal_1
+    entrypoint: ["/bin/sh", "/startup_mounts/scripts/quickstart-entrypoint.sh"]
+    stdin_open: true
+    tty: true
+    ipc: host
+    ports:
+      - "55556:30555"
+      - "17447:7447"
+    volumes:
+      - .:/startup_mounts
+    environment:
+      VEHICLE_ID: "1"
+      HTTP_TARGET_URL: "${HTTP_TARGET_URL:-http://10.0.2.2:18080}"
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/sdv-bootstrap-ready && ! test -f /tmp/sdv-bootstrap-error && kill -0 $$(cat /tmp/sdv-local-receiver.pid)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10m

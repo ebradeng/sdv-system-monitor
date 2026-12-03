@@ -1,0 +1,56 @@
+x-leda: &leda
+  image: ghcr.io/eclipse-leda/leda-distro/leda-quickstart-x86
+  entrypoint: ["/bin/sh", "/startup_mounts/scripts/quickstart-entrypoint.sh"]
+  stdin_open: true
+  tty: true
+  ipc: host
+  volumes:
+    - .:/startup_mounts:ro
+    - ../leda-single-signal/images:/sdv-images:ro
+  healthcheck:
+    test: ["CMD-SHELL", "test -f /tmp/sdv-bootstrap-ready && ! test -f /tmp/sdv-bootstrap-error && kill -0 $$(cat /tmp/sdv-http-relay.pid)"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 10m
+
+services:
+  leda1:
+    <<: *leda
+    container_name: leda_four_1
+    ports:
+      - "127.0.0.1:${KUKSA_PORT_1:-15556}:30555"
+    environment:
+      VEHICLE_ID: "1"
+      HTTP_TARGET_URL: "${HTTP_TARGET_URL:-http://10.0.2.2:18080}"
+      HOST_RECEIVER_PORT: "${HOST_RECEIVER_PORT:-18080}"
+
+  leda2:
+    <<: *leda
+    container_name: leda_four_2
+    ports:
+      - "127.0.0.1:${KUKSA_PORT_2:-15557}:30555"
+    environment:
+      VEHICLE_ID: "2"
+      HTTP_TARGET_URL: "${HTTP_TARGET_URL:-http://10.0.2.2:18080}"
+      HOST_RECEIVER_PORT: "${HOST_RECEIVER_PORT:-18080}"
+
+  leda3:
+    <<: *leda
+    container_name: leda_four_3
+    ports:
+      - "127.0.0.1:${KUKSA_PORT_3:-15558}:30555"
+    environment:
+      VEHICLE_ID: "3"
+      HTTP_TARGET_URL: "${HTTP_TARGET_URL:-http://10.0.2.2:18080}"
+      HOST_RECEIVER_PORT: "${HOST_RECEIVER_PORT:-18080}"
+
+  leda4:
+    <<: *leda
+    container_name: leda_four_4
+    ports:
+      - "127.0.0.1:${KUKSA_PORT_4:-15559}:30555"
+    environment:
+      VEHICLE_ID: "4"
+      HTTP_TARGET_URL: "${HTTP_TARGET_URL:-http://10.0.2.2:18080}"
+      HOST_RECEIVER_PORT: "${HOST_RECEIVER_PORT:-18080}"

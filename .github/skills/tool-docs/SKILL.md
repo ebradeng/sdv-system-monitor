@@ -1,6 +1,6 @@
 ---
 name: tool-docs
-description: Looks up how the third-party tools in this project work - Eclipse Leda, Eclipse Zenoh, Eclipse Kuksa, COVESA VSS, Google Cloud Pub/Sub and Splunk. Use whenever a question is about what one of these tools does, what a config option or port means, what a VSS signal path is, or why a tool is behaving a certain way. Also use when adding documentation to ToolDocumentation/. Not for questions about this repo's own Python code, which should be read directly.
+description: Looks up how the third-party tools in this project work, including Leda, Zenoh, Kuksa, VSS, CARLA, eCAL, Docker, Google Cloud Pub/Sub and Splunk. Use for questions about these tools, their configuration or behavior, and when adding documentation to ToolDocumentation/. Not for questions about this repo's own Python code, which should be read directly.
 ---
 
 # Tool documentation lookup
@@ -14,21 +14,36 @@ real and say where it came from, rather than from memory.
 
 **1. `ToolDocumentation/`** - documentation we have saved into the repo.
 One folder per tool, lowercase: `leda/`, `zenoh/`, `kuksa/`, `vss/`.
-Search it first. It matches the versions we actually run, and it works offline.
+Search it first and check the documented version against the version being
+used. It works offline, but a saved document may describe another deployment.
 
 The folder may be empty or only partly filled. That is expected, not an error.
 
-**2. The official docs on the web** - when the local folder has nothing.
+**2. Official version-specific sources** - when the local folder does not
+answer the question. Check `SystemDesign.md` for the deployment's current
+versions; the Windows demo uses a different Zenoh version.
 
-| Tool | Docs |
+| Tool and version | Documentation or reference |
 |---|---|
-| Eclipse Leda | https://eclipse-leda.github.io/leda/ |
-| Eclipse Zenoh | https://zenoh.io/docs/ |
-| Eclipse Kuksa | https://eclipse-kuksa.github.io/kuksa-website/ |
-| COVESA VSS | https://covesa.github.io/vehicle_signal_specification/ |
+| Leda `test-0.1.0-M3-rc` | [M3 release](https://github.com/eclipse-leda/leda-distro/releases/tag/v0.1.0-M3) and [M3 source](https://github.com/eclipse-leda/leda-distro/tree/v0.1.0-M3). These describe the related M3 milestone, not a verified exact match for the inspected release-candidate image. |
+| Zenoh router 1.10.1 | [Tagged configuration reference](https://github.com/eclipse-zenoh/zenoh/blob/1.10.1/DEFAULT_CONFIG.json5) and [1.10.1 Rust API](https://docs.rs/zenoh/1.10.1/zenoh/). The [general manual](https://zenoh.io/docs/) is unversioned. |
+| Zenoh Python 1.10.1 | [Tagged Python source and examples](https://github.com/eclipse-zenoh/zenoh-python/tree/1.10.1). |
+| Zenoh Python 1.6.2 | [Tagged Python source and examples](https://github.com/eclipse-zenoh/zenoh-python/tree/1.6.2) for the separate Windows demo. |
+| Kuksa Databroker 0.4.1 | [Archived 0.4.1 documentation](https://github.com/eclipse-archived/kuksa.val/tree/0.4.1/doc/KUKSA.val_data_broker). |
+| Kuksa Python client 0.6.0 | [Tagged SDK documentation](https://github.com/eclipse-kuksa/kuksa-python-sdk/tree/0.6.0/docs). The client and Databroker versions are distinct. |
+| VSS 4.0 | [Tagged VSS 4.0 catalog](https://github.com/COVESA/vehicle_signal_specification/tree/v4.0/spec). The [general VSS manual](https://covesa.github.io/vehicle_signal_specification/) is unversioned. |
+| CARLA 0.9.16 | [CARLA 0.9.16 documentation](https://carla.readthedocs.io/en/0.9.16/). |
+| eCAL 6.1.1 | [Tagged documentation source](https://github.com/eclipse-ecal/ecal/tree/v6.1.1/doc/rst). |
+| Docker Engine 29.9.3 | [Engine 29 release notes](https://docs.docker.com/engine/release-notes/29/#2993); select the 29.9.3 section. |
+| Docker Compose 5.7.1 | [Compose 5.7.1 release notes](https://github.com/docker/compose/releases/tag/v5.7.1). |
+| Docker Desktop 4.100.1 | [Desktop release notes](https://docs.docker.com/desktop/release-notes/); select the 4.100.1 section. |
+| Google Cloud Pub/Sub | [Product documentation](https://cloud.google.com/pubsub/docs); service documentation is not pinned in this project. |
+| Splunk | [HTTP Event Collector documentation for 10.4](https://help.splunk.com/en/splunk-enterprise/get-started/get-data-in/10.4/get-data-with-http-event-collector/format-events-for-http-event-collector); the installed Splunk version is not recorded, so verify it before relying on this version. Direct retrieval returned HTTP 403 during link checking. |
 
-When you use the web, check the version matches what we pin. If the docs
-describe a different version, say so rather than quietly assuming it carries over.
+When a version changes, verify and update the corresponding reference. Prefer
+tagged sources over rolling manuals for version-sensitive details. If only a
+different version or an unversioned manual is available, say so rather than
+assuming it applies.
 
 ## Say where the answer came from
 
