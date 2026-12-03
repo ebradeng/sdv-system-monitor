@@ -17,6 +17,9 @@ One folder per tool, lowercase: `leda/`, `zenoh/`, `kuksa/`, `vss/`.
 Search it first and check the documented version against the version being
 used. It works offline, but a saved document may describe another deployment.
 
+`python .github/skills/tool-docs/scripts/search_docs.py "<term>" [--tool kuksa]`
+lists matching lines and the version each saved doc describes.
+
 The folder may be empty or only partly filled. That is expected, not an error.
 
 **2. Official version-specific sources** - when the local folder does not
@@ -43,7 +46,9 @@ versions; the Windows demo uses a different Zenoh version.
 When a version changes, verify and update the corresponding reference. Prefer
 tagged sources over rolling manuals for version-sensitive details. If only a
 different version or an unversioned manual is available, say so rather than
-assuming it applies.
+assuming it applies. `python .github/skills/tool-docs/scripts/pinned_versions.py`
+lists every version pinned in the repo with its file and line; this project
+runs three Kuksa Databroker versions (`examples/version-mismatch.md`).
 
 ## Say where the answer came from
 
@@ -54,11 +59,13 @@ cannot judge that without the source.
 If neither source answers the question, say so. A guess about a port number or
 a config key is worse than "I could not find this" because it looks just as
 confident and sends someone debugging in the wrong direction.
+`examples/answer-with-source.md` and `examples/not-found.md` show both cases.
 
 ## This repo's own code is not in scope
 
-`leda/README.md` already documents our pipeline - the signals, the ports, the
-setup steps, the payload format. For questions about how *our* code works, read
+The READMEs in `leda/`, `leda-quickstart/`, `leda-multi-vehicle/` and
+`V2-leda-carla-bridge/` already document our pipelines - the signals, the
+ports, the setup steps, the payload format. For questions about how *our* code works, read
 that and the source directly. Use this skill for the tools underneath it.
 
 ## Adding documentation to the folder
@@ -66,7 +73,21 @@ that and the source directly. Use this skill for the tools underneath it.
 When saving a doc: put it in the tool's lowercase folder, give it a name that
 says what it covers, and note the version it describes and where it came from.
 A saved doc with no version is hard to trust later, because nobody can tell
-whether it has gone stale.
+whether it has gone stale. Put the version in the file name as well, and start
+from `resources/doc-template.md`; `ToolDocumentation/kuksa/leda-quickstart-0.4.1.md`
+is a good model (`examples/saving-a-doc.md`).
 
 Prefer the pages we actually reach for over a full mirror of a docs site. A
 small folder people trust beats a large one they have to wade through.
+
+## Supporting files
+
+| Path | Use it for |
+|---|---|
+| `scripts/pinned_versions.py` | Every tool version pinned in the repo, with file and line |
+| `scripts/search_docs.py` | Searching `ToolDocumentation/`, with each doc's version |
+| `examples/answer-with-source.md` | An answer that cites the source and states the version |
+| `examples/version-mismatch.md` | The three Kuksa Databroker versions in this project |
+| `examples/not-found.md` | Saying "I couldn't find this" instead of guessing |
+| `examples/saving-a-doc.md` | What makes the saved Kuksa inspection worth trusting |
+| `resources/doc-template.md` | Starting a new doc in `ToolDocumentation/` |
