@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Start the Leda vehicles and send data through them, in one command.
 
-    python run_pipeline.py --tires               # 2 Leda vehicles, tire pressure, local receiver
-    python run_pipeline.py --tires --vehicles 1  # only sdv1
-    python run_pipeline.py                       # generic signal instead of tires
-    python run_pipeline.py --tires --cloud       # Cloud Run, needs secrets/cloud_api_key
+    python run_pipeline.py --sensors               # 2 Leda vehicles: tires + EV sensors, local receiver
+    python run_pipeline.py --sensors --vehicles 1  # only vehicle 3
+    python run_pipeline.py --sensors --cloud       # Cloud Run, needs secrets/cloud_api_key
+    python run_pipeline.py                         # the single generic signal instead
+(--tires is the same as --sensors.)
     python run_pipeline.py --stop                # shut every vehicle down
 
-Each vehicle is its own Eclipse Leda (leda_1 and leda_2, vehicle IDs sdv1 and
-sdv2). The script builds the image archives if they're missing or the code
+Each vehicle is its own Eclipse Leda (leda_1 and leda_2, vehicle IDs "3" and
+"4"). The script builds the image archives if they're missing or the code
 changed, starts the vehicles with Docker Compose, waits for every bootstrap,
 then runs one mock sensor that feeds every vehicle in turn and prints what
 comes out the other end.
@@ -25,7 +26,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MAX_VEHICLES = 2
-DEFAULT_PORTS = {1: 55555, 2: 55655}  # host port for each vehicle's Kuksa
+DEFAULT_PORTS = {1: 55555, 2: 55655}
+VEHICLE_IDS = {1: "3", 2: "4"}  # must match VEHICLE_ID in compose.yaml  # host port for each vehicle's Kuksa
 LOCAL_URL = "http://10.0.2.2:18080"
 CLOUD_URL = "https://sdv-http-receiver-418057313473.northamerica-northeast2.run.app"
 DEFAULT_SIGNAL = "Vehicle.Exterior.AirTemperature"
@@ -37,7 +39,7 @@ IMAGES = {
     "sdv-telemetry-tire-v1.tar": "sdv-telemetry:tire-v1",
 }
 # Files baked into the telemetry image; if any is newer than the archive, rebuild it.
-TELEMETRY_SOURCES = ["Dockerfile.telemetry", "requirements.txt", "mock_tire_pressure.py",
+TELEMETRY_SOURCES = ["Dockerfile.telemetry", "requirements.txt", "mock_vehicle_sensors.py",
                      "zenoh_connector.py", "zenoh_to_cloud.py", "generic_signal.py"]
 print_lock = threading.Lock()
 
@@ -45,7 +47,8 @@ print_lock = threading.Lock()
 class Vehicle:
     def __init__(self, n):
         self.n = n
-        self.id = f"sdv{n}"
+        self.id = VEHICLE_IDS[n]
+        self.label = f"vehicle {self.id}"
         self.service = f"leda_car_{n}"
         self.container = f"leda_{n}"
         self.port = DEFAULT_PORTS[n]
@@ -58,7 +61,7 @@ def say(msg):
 
 def show(vehicle, msg):
     with print_lock:
-        print(f"[{vehicle.id}] {msg}", flush=True)
+        print(f"[{vehicle.label}] {msg}", flush=True)
 
 
 def run(cmd, check=True, capture=False, env=None):
@@ -116,12 +119,12 @@ def pick_ports(vehicles):
         for port in [wanted] + list(range(wanted + 2, wanted + 50)):
             if port not in taken and port_free(port):
                 if port != wanted:
-                    say(f"Port {wanted} is busy, using {port} for {v.id}'s Kuksa instead")
+                    say(f"Port {wanted} is busy, using {port} for {v.label}'s Kuksa instead")
                 v.port = port
                 taken.add(port)
                 break
         else:
-            sys.exit(f"No free port near {wanted} for {v.id}")
+            sys.exit(f"No free port near {wanted} for {v.label}")
 
 
 def check_python_deps():
@@ -219,17 +222,17 @@ def wait_for_bootstrap(vehicles):
                 sys.exit(f"{v.container} stopped (out of memory?). See: docker compose logs {v.service}")
             if in_container(v.container, "test -f /tmp/sdv-bootstrap-error"):
                 run(["docker", "logs", "--tail", "25", v.container], check=False)
-                sys.exit(f"{v.id}: Leda bootstrap failed (log above)")
+                sys.exit(f"{v.label}: Leda bootstrap failed (log above)")
             if in_container(v.container, "test -f /tmp/sdv-bootstrap-ready") and kuksa_running(v):
-                say(f"{v.id} is ready after {int(time.time() - start)} s")
+                say(f"{v.label} is ready after {int(time.time() - start)} s")
                 pending.remove(v)
         if not pending:
             return
         elapsed = time.time() - start
         if elapsed > BOOT_TIMEOUT:
-            sys.exit(f"Gave up waiting for {', '.join(v.id for v in pending)}")
+            sys.exit(f"Gave up waiting for {', '.join(v.label for v in pending)}")
         if elapsed - last >= 60:
-            say(f"still booting {', '.join(v.id for v in pending)}... {int(elapsed // 60)} min")
+            say(f"still booting {', '.join(v.label for v in pending)}... {int(elapsed // 60)} min")
             last = elapsed
         time.sleep(10)
 
@@ -278,12 +281,12 @@ def start_process(cmd, label):
 
 def start_feeders(vehicles, tires, signal):
     if tires:  # one mock sensor feeds every vehicle in turn
-        cmd = [sys.executable, "-u", "mock_tire_pressure.py"]
+        cmd = [sys.executable, "-u", "mock_vehicle_sensors.py"]
         for v in vehicles:
-            cmd += ["--car", f"{v.id}:{v.port}"]
+            cmd += ["--car", f"{v.label}:{v.port}"]
         return [start_process(cmd, "[sensor] ")]
     return [start_process([sys.executable, "-u", "generic_signal.py", "feed",
-                           "--port", str(v.port), "--signal", signal], f"[{v.id}] sensor    ")
+                           "--port", str(v.port), "--signal", signal], f"[{v.label}] sensor    ")
             for v in vehicles]
 
 
@@ -291,8 +294,9 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--vehicles", type=int, default=MAX_VEHICLES, choices=range(1, MAX_VEHICLES + 1),
                     help=f"how many Leda vehicles to run (default {MAX_VEHICLES})")
-    ap.add_argument("--tires", action="store_true",
-                    help="run the tire pressure mock (each tire sent on its own) instead of the generic signal")
+    ap.add_argument("--sensors", "--tires", dest="tires", action="store_true",
+                    help="run the vehicle sensor mock (tires, battery, cabin temperature, brake and "
+                         "washer fluid; each reading sent on its own) instead of the generic signal")
     ap.add_argument("--cloud", action="store_true", help="send to Cloud Run instead of the local receiver")
     ap.add_argument("--stop", action="store_true", help="shut every vehicle down and exit")
     ap.add_argument("--signal", default=DEFAULT_SIGNAL, help="VSS signal to carry")
@@ -311,10 +315,10 @@ def main():
     build_images()
     pick_ports(vehicles)
     url = CLOUD_URL if args.cloud else LOCAL_URL
-    data = "tire pressure" if args.tires else f"signal {args.signal}"
+    data = "vehicle sensors (tires + EV sensors)" if args.tires else f"signal {args.signal}"
     say(f"Mode: {'Cloud Run' if args.cloud else 'local receiver'}, {data}")
     for v in vehicles:
-        say(f"{v.id}: container {v.container}, Kuksa on port {v.port}")
+        say(f"{v.label}: container {v.container}, Kuksa on port {v.port}")
     start_vehicles(vehicles, url, args.signal)
     wait_for_bootstrap(vehicles)
 
